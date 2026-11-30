@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["engine", "dict-builder", "tsf"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "PolyForm-Noncommercial-1.0.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+# The DLL catches panics at every COM and window entry point (tsf/src/com.rs::guard),
+# which only works when panics unwind.
+panic = "unwind"

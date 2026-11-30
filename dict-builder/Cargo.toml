@@ -1,0 +1,13 @@
+[package]
+name = "cdy-bopomofo-dict-builder"
+description = "把小麥注音的資料轉成 CDY_BOPOMOFO 字表"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "dict-builder"
+path = "src/main.rs"
+
+[dependencies]
+cdy-bopomofo-engine = { path = "../engine" }

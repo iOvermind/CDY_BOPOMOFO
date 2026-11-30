@@ -1,0 +1,8 @@
+[package]
+name = "cdy-bopomofo-engine"
+description = "CDY_BOPOMOFO 注音輸入引擎"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

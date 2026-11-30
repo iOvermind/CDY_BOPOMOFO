@@ -1,0 +1,43 @@
+[package]
+name = "cdy-bopomofo-tsf"
+description = "CDY_BOPOMOFO 的 Windows 輸入法 (TSF text service) DLL"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "cdy_bopomofo"
+# rlib too, so cargo rebuilds the DLL whenever tests/dll.rs runs.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cdy-bopomofo-engine = { path = "../engine" }
+# 0.58 is the newest windows-rs that links through bundled import libraries on the gnu
+# toolchain; 0.61+ use raw-dylib, which needs dlltool + as (not shipped by rustup).
+windows-core = "0.58"
+windows = { version = "0.58", features = [
+    "implement",
+    "Foundation_Numerics",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_Security",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_TextServices",
+    "Win32_UI_WindowsAndMessaging",
+] }
