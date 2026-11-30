@@ -2,11 +2,13 @@
 // Copyright (c) 2026 Overmind / CDY_BOPOMOFO Project
 // Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE)
 
-//! Popup colors: the system accent color and light/dark mode, mixed the way the demo
-//! page's CSS does it (`color-mix(in oklab, …)`).
+//! Popup colors: the 輔色 (the user's pick, else the Windows accent color) and light/dark
+//! mode, mixed the way the demo page's CSS does it (`color-mix(in oklab, …)`).
 
 use windows::core::{w, PCWSTR};
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+
+use crate::settings::{Accent, Settings};
 
 /// A straight-alpha sRGB color, components in 0..=1.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,6 +40,17 @@ impl Rgba {
     /// The `AccentColor` registry DWORD is 0xAABBGGRR.
     pub fn from_abgr(v: u32) -> Self {
         Self::rgb(v as u8, (v >> 8) as u8, (v >> 16) as u8)
+    }
+
+    /// From 0xRRGGBB.
+    pub fn from_rgb24(v: u32) -> Self {
+        Self::rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
+    }
+
+    /// To 0xRRGGBB.
+    pub fn to_rgb24(self) -> u32 {
+        let q = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u32;
+        (q(self.r) << 16) | (q(self.g) << 8) | q(self.b)
     }
 
     #[cfg(test)]
@@ -114,7 +127,17 @@ pub struct Palette {
     pub hover: Rgba,
 }
 
-const DEFAULT_ACCENT: Rgba = Rgba::rgb(0x00, 0x78, 0xd4);
+/// How opaque the tinted background is over a backdrop (0–1), from a 不透明度 setting.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TintOpacity(pub f32);
+
+impl TintOpacity {
+    pub fn percent(p: u8) -> Self {
+        Self(f32::from(p) / 100.0)
+    }
+}
+
+pub const DEFAULT_ACCENT: Rgba = Rgba::rgb(0x00, 0x78, 0xd4);
 
 impl Palette {
     pub fn new(accent: Rgba, dark: bool) -> Self {
@@ -145,8 +168,8 @@ impl Palette {
         }
     }
 
-    /// Reads the current accent color and light/dark mode (the 色彩模式 setting, else the
-    /// app mode); cheap, done on every show.
+    /// Reads the current 輔色 and light/dark mode (the 色彩模式 setting, else the app
+    /// mode); cheap, done on every show.
     pub fn current() -> Self {
         Self::new(accent(), is_dark())
     }
@@ -154,7 +177,7 @@ impl Palette {
 
 /// Whether the input method's windows are dark (色彩模式 applied to the system app mode).
 pub fn is_dark() -> bool {
-    crate::settings::Settings::load().dark(!apps_use_light_theme())
+    Settings::load().dark(!apps_use_light_theme())
 }
 
 /// The settings window's colors (the demo's `.settings` CSS, both modes).
@@ -179,7 +202,8 @@ pub struct WindowPalette {
     pub accent_soft: Rgba,
     pub on_accent: Rgba,
     pub mark: Rgba,
-    pub system_accent: Rgba,
+    /// The 輔色 itself, unmixed (`system-accent`): only for swatches that show it.
+    pub raw_accent: Rgba,
 }
 
 impl WindowPalette {
@@ -204,7 +228,7 @@ impl WindowPalette {
                 accent_soft: accent.with_alpha(0.26),
                 on_accent: Rgba::rgb(0, 0, 0),
                 mark: Rgba::rgb(0xff, 0x99, 0xa4),
-                system_accent: accent,
+                raw_accent: accent,
             }
         } else {
             let mica = Rgba::rgb(0xf3, 0xf3, 0xf3);
@@ -226,7 +250,7 @@ impl WindowPalette {
                 accent_soft: accent.with_alpha(0.14),
                 on_accent: Rgba::rgb(255, 255, 255),
                 mark: Rgba::rgb(0xc4, 0x2b, 0x1c),
-                system_accent: accent,
+                raw_accent: accent,
             }
         }
     }
@@ -244,8 +268,16 @@ impl Rgba {
     }
 }
 
-/// The system accent color.
+/// The 輔色 in use: the one picked in the settings window, else the Windows accent color.
 pub fn accent() -> Rgba {
+    match Settings::load().accent {
+        Accent::Custom(rgb) => Rgba::from_rgb24(rgb),
+        Accent::System => system_accent(),
+    }
+}
+
+/// The Windows accent color (設定 > 個人化 > 色彩): what 跟隨 Windows gives.
+pub fn system_accent() -> Rgba {
     read_dword(w!("Software\\Microsoft\\Windows\\DWM"), w!("AccentColor"))
         .map_or(DEFAULT_ACCENT, Rgba::from_abgr)
 }
@@ -292,6 +324,12 @@ mod tests {
     #[test]
     fn accent_dword_is_abgr() {
         assert_eq!(Rgba::from_abgr(0xffd4_7800).to_bytes(), [0x00, 0x78, 0xd4]);
+    }
+
+    #[test]
+    fn rgb24_round_trips() {
+        assert_eq!(Rgba::from_rgb24(0xC3_0052).to_bytes(), [0xC3, 0x00, 0x52]);
+        assert_eq!(Rgba::from_rgb24(0xC3_0052).to_rgb24(), 0xC3_0052);
     }
 
     #[test]

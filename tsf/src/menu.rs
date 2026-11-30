@@ -82,7 +82,7 @@ pub fn show(items: &[Item], pt: POINT) -> Option<Command> {
             None,
         );
         if let Err(e) = &owner {
-            crate::com::log(&format!("menu owner window: {e}"));
+            crate::com::error(&format!("menu owner window: {e}"));
         }
         let chosen = match owner {
             Ok(owner) => {
@@ -95,7 +95,7 @@ pub fn show(items: &[Item], pt: POINT) -> Option<Command> {
                     owner,
                     None,
                 );
-                crate::com::log(&format!(
+                crate::com::debug(&format!(
                     "menu returned {} (last error {:?})",
                     id.0,
                     windows::Win32::Foundation::GetLastError()

@@ -15,7 +15,8 @@ use cdy_bopomofo_engine::bopomofo::{code_from_bopomofo, Syllable};
 use cdy_bopomofo_engine::dict::CinDict;
 
 /// The 注音 symbols in keyboard order; readings sort by it.
-const SYMBOL_ORDER: &str = "ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦˊˇˋ˙";
+const SYMBOL_ORDER: &str =
+    "ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦˊˇˋ˙";
 /// The 21 initials, in the order the groups are listed.
 pub const INITIALS: &str = "ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ";
 
@@ -81,7 +82,9 @@ pub fn complete_code(raw: &str) -> Option<String> {
     if v.is_empty() || v.chars().any(is_han) {
         return None;
     }
-    let ascii = v.chars().all(|c| c.is_ascii_alphanumeric() || ",./;-".contains(c));
+    let ascii = v
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || ",./;-".contains(c));
     let tone_end = v.ends_with(['ˊ', 'ˇ', 'ˋ', '˙', 'ˉ'])
         || (ascii && v.ends_with(['6', '3', '4', '7']))
         || raw.ends_with(' ');
@@ -121,7 +124,7 @@ impl OrderModel {
             .collect();
         let mut current = CinDict::from(base.clone());
         if let Err(e) = current.apply_overrides(&file) {
-            crate::com::log(&format!("order-overrides.txt ignored: {e}"));
+            crate::com::warn(&format!("order-overrides.txt ignored: {e}"));
         }
         let current: BTreeMap<String, Vec<String>> = current
             .iter()
@@ -142,6 +145,25 @@ impl OrderModel {
         let mut codes: Vec<String> = self.current.keys().cloned().collect();
         codes.sort_by_cached_key(|c| sort_key(&reading(c)));
         self.sorted = codes;
+    }
+
+    /// How many readings `file` changes, or why it does not apply to the 預設 table.
+    pub fn check_file(&self, file: &str) -> Result<usize, String> {
+        CinDict::from(self.base.clone()).apply_overrides(file)
+    }
+
+    /// Takes `file` as the whole overrides file (an import), replacing every change.
+    pub fn replace_file(&mut self, file: String) -> Result<usize, String> {
+        let mut current = CinDict::from(self.base.clone());
+        let n = current.apply_overrides(&file)?;
+        self.current = current
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_vec()))
+            .collect();
+        self.file = file;
+        self.added.clear();
+        self.resort();
+        Ok(n)
     }
 
     pub fn file_text(&self) -> &str {
@@ -300,7 +322,11 @@ impl OrderModel {
             })
             .collect();
         lines.sort();
-        lines.into_iter().map(|(_, l)| l).collect::<Vec<_>>().join("\n")
+        lines
+            .into_iter()
+            .map(|(_, l)| l)
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 

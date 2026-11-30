@@ -34,7 +34,7 @@ pub fn shared() -> Arc<CinDict> {
         }
     }
     let overrides = user_overrides_path();
-    let dict = Arc::new(load(table_path().as_deref(), overrides.as_deref()));
+    let dict = Arc::new(with_overrides(table(), overrides.as_deref()));
     *slot = (Arc::downgrade(&dict), stamp);
     dict
 }
@@ -46,7 +46,74 @@ pub fn table_path() -> Option<PathBuf> {
 
 /// The table alone (the 預設 order the settings window restores to).
 pub fn load_table() -> CinDict {
-    load(table_path().as_deref(), None)
+    table()
+}
+
+/// The table as first read in this process. It is kept for the life of the process: an
+/// upgrade removes the old version's folder while running applications still use the old
+/// DLL, and reading the table again from there would leave them with nothing to type.
+static TABLE: Mutex<Option<CinDict>> = Mutex::new(None);
+
+fn table() -> CinDict {
+    let mut slot = TABLE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(table) = slot.as_ref() {
+        return table.clone();
+    }
+    let Some(path) = table_path() else {
+        com::error("cannot find the DLL's folder");
+        return CinDict::default();
+    };
+    let found = if path.exists() {
+        Some(path.clone())
+    } else {
+        newest_sibling_table(&path)
+    };
+    let Some(found) = found else {
+        com::error(&format!(
+            "cannot load {}: no .cin table found",
+            path.display()
+        ));
+        return CinDict::default();
+    };
+    match CinDict::load_files(&[found.as_path()]) {
+        Ok(table) => {
+            if found != path {
+                com::warn(&format!(
+                    "{} is gone (removed by an upgrade); using {}",
+                    path.display(),
+                    found.display()
+                ));
+            }
+            *slot = Some(table.clone());
+            table
+        }
+        Err(e) => {
+            com::error(&format!("cannot load {}: {e}", found.display()));
+            CinDict::default()
+        }
+    }
+}
+
+/// For `…\CDY_BOPOMOFO\<version>\data\cdy_bopomofo.cin` whose version folder is gone: the
+/// same file in the highest version folder beside it.
+fn newest_sibling_table(path: &Path) -> Option<PathBuf> {
+    let version_dir = path.parent()?.parent()?;
+    let root = version_dir.parent()?;
+    let tail = path.strip_prefix(version_dir).ok()?;
+    std::fs::read_dir(root)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let version: Vec<u32> = name
+                .split('.')
+                .map(|p| p.parse().ok())
+                .collect::<Option<_>>()?;
+            let candidate = e.path().join(tail);
+            candidate.exists().then_some((version, candidate))
+        })
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, p)| p)
 }
 
 /// The user's overrides file, or the guide text when there is none yet.
@@ -61,10 +128,24 @@ pub fn read_overrides() -> String {
 pub fn write_overrides(text: &str) -> io::Result<()> {
     let path = user_overrides_path()
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "APPDATA is not set"))?;
+    write_replacing(&path, text)
+}
+
+/// Writes `text` to a temporary file beside `path`, then renames it over `path`, so every
+/// input method reloading the file sees either the old text or the new, never half of it.
+fn write_replacing(path: &Path, text: &str) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::write(path, text)
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    {
+        let mut f = std::fs::File::create(&tmp)?;
+        io::Write::write_all(&mut f, text.as_bytes())?;
+        f.sync_all()?;
+    }
+    std::fs::rename(&tmp, path)
 }
 
 /// `%APPDATA%\CDY_BOPOMOFO\order-overrides.txt`, the user's own character order.
@@ -86,27 +167,17 @@ const OVERRIDES_TEMPLATE: &str = "\
 
 ";
 
-fn load(table: Option<&Path>, overrides: Option<&Path>) -> CinDict {
-    let mut dict = match table.map(|p| (p, CinDict::load_files(&[p]))) {
-        Some((_, Ok(dict))) => dict,
-        Some((path, Err(e))) => {
-            com::log(&format!("cannot load {}: {e}", path.display()));
-            CinDict::default()
-        }
-        None => {
-            com::log("cannot find the DLL's folder");
-            CinDict::default()
-        }
-    };
+/// The user's overrides applied on `dict` (problems are logged; the table stays usable).
+fn with_overrides(mut dict: CinDict, overrides: Option<&Path>) -> CinDict {
     if let Some(path) = overrides {
         match std::fs::read_to_string(path) {
             Ok(text) => {
                 if let Err(e) = dict.apply_overrides(&text) {
-                    com::log(&format!("{} ignored: {e}", path.display()));
+                    com::warn(&format!("{} ignored: {e}", path.display()));
                 }
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => com::log(&format!("cannot read {}: {e}", path.display())),
+            Err(e) => com::warn(&format!("cannot read {}: {e}", path.display())),
         }
     }
     dict
@@ -122,6 +193,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("cdy-dict-{name}-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn saving_replaces_the_whole_file_and_leaves_no_temporary() {
+        let dir = temp_dir("save");
+        let path = dir.join("sub").join("o.txt");
+        write_replacing(&path, "ㄊㄞˊ 抬 台\n").unwrap();
+        write_replacing(&path, "ㄊㄞˊ 台\n").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "ㄊㄞˊ 台\n");
+        assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
     }
 
     const TABLE: &str = "%chardef begin\nw96 台\nw96 臺\nw96 抬\n%chardef end\n";
@@ -146,10 +227,31 @@ mod tests {
         assert_eq!(d.lookup("w96").len(), 3);
     }
 
+    /// The table at `table` with the overrides at `overrides`, read now.
+    fn load(table: Option<&Path>, overrides: Option<&Path>) -> CinDict {
+        let dict = table
+            .and_then(|p| CinDict::load_files(&[p]).ok())
+            .unwrap_or_default();
+        with_overrides(dict, overrides)
+    }
+
     #[test]
-    fn missing_table_gives_an_empty_dictionary() {
-        let dir = temp_dir("none");
-        let d = load(Some(&dir.join("missing.cin")), None);
-        assert!(d.is_empty());
+    fn a_removed_version_folder_falls_back_to_the_newest_one() {
+        let root = temp_dir("versions");
+        for v in ["0.1.0", "0.2.0", "0.10.0"] {
+            fs::create_dir_all(root.join(v).join("data")).unwrap();
+            fs::write(root.join(v).join("data").join("cdy_bopomofo.cin"), TABLE).unwrap();
+        }
+        fs::create_dir_all(root.join("logs")).unwrap();
+        let gone = root.join("0.0.9").join("data").join("cdy_bopomofo.cin");
+        assert_eq!(
+            newest_sibling_table(&gone),
+            Some(root.join("0.10.0").join("data").join("cdy_bopomofo.cin")),
+            "0.10.0 is newer than 0.2.0"
+        );
+        assert_eq!(
+            newest_sibling_table(&temp_dir("empty").join("x").join("data").join("t.cin")),
+            None
+        );
     }
 }

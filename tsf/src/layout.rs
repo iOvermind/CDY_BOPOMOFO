@@ -128,7 +128,12 @@ pub enum Hit {
 
 /// Lays out `rows` candidates of `char_size` DIPs whose widest text measures `text_width`,
 /// with a footer if `paged`.
-pub fn candidate_layout(rows: usize, text_width: f32, paged: bool, char_size: f32) -> CandidateLayout {
+pub fn candidate_layout(
+    rows: usize,
+    text_width: f32,
+    paged: bool,
+    char_size: f32,
+) -> CandidateLayout {
     let row_height = char_size + 16.0;
     let inset = BORDER + PADDING;
     let row_width = ROW_PAD_LEFT + NUMBER_COLUMN + COLUMN_GAP + text_width.ceil() + ROW_PAD_RIGHT;
@@ -238,17 +243,19 @@ impl ScreenRect {
 }
 
 /// Top-left corner for a `width`x`height` popup next to `anchor` (the composition or caret):
-/// `gap` below it, or above it when it would cross the bottom of the `work` area, then
-/// kept inside `work`.
+/// `gap` below it, or above it when `room` (at least `height`) would cross the bottom of the
+/// `work` area, then kept inside `work`. Deciding by `room` keeps a popup on one side while
+/// its height changes, such as the 候選清單 on a short last page.
 pub fn place(
     anchor: ScreenRect,
     width: i32,
     height: i32,
+    room: i32,
     gap: i32,
     work: ScreenRect,
 ) -> (i32, i32) {
     let mut y = anchor.bottom + gap;
-    if y + height > work.bottom {
+    if y + room.max(height) > work.bottom {
         y = anchor.top - gap - height;
     }
     let y = y.min(work.bottom - height).max(work.top);
@@ -363,20 +370,33 @@ mod tests {
 
     #[test]
     fn placed_below_the_caret() {
-        assert_eq!(place(at(100, 200, 220), 132, 300, 6, WORK), (100, 226));
+        assert_eq!(place(at(100, 200, 220), 132, 300, 300, 6, WORK), (100, 226));
     }
 
     #[test]
     fn flipped_above_near_the_bottom() {
-        assert_eq!(place(at(100, 900, 920), 132, 300, 6, WORK), (100, 594));
+        assert_eq!(place(at(100, 900, 920), 132, 300, 300, 6, WORK), (100, 594));
     }
 
     #[test]
     fn clamped_into_the_work_area() {
-        assert_eq!(place(at(1900, 200, 220), 132, 300, 6, WORK), (1788, 226));
-        assert_eq!(place(at(-50, 200, 220), 132, 300, 6, WORK), (0, 226));
+        assert_eq!(
+            place(at(1900, 200, 220), 132, 300, 300, 6, WORK),
+            (1788, 226)
+        );
+        assert_eq!(place(at(-50, 200, 220), 132, 300, 300, 6, WORK), (0, 226));
         // too tall for either side: stays inside, top first
-        assert_eq!(place(at(100, 500, 520), 132, 1100, 6, WORK), (100, 0));
+        assert_eq!(place(at(100, 500, 520), 132, 1100, 1100, 6, WORK), (100, 0));
+    }
+
+    #[test]
+    fn a_short_list_stays_on_the_side_a_full_page_needs() {
+        // a full page (300) does not fit below the caret at 820, so it goes above...
+        assert_eq!(place(at(100, 800, 820), 132, 300, 300, 6, WORK), (100, 494));
+        // ...and a 2-row list goes above too, its bottom edge at the same place
+        assert_eq!(place(at(100, 800, 820), 132, 100, 300, 6, WORK), (100, 694));
+        // with room below, both go below
+        assert_eq!(place(at(100, 200, 220), 132, 100, 300, 6, WORK), (100, 226));
     }
 
     #[test]

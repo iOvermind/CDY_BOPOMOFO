@@ -47,12 +47,20 @@ pub fn register() -> Result<()> {
         let profiles: ITfInputProcessorProfileMgr =
             CoCreateInstance(&CLSID_TF_InputProcessorProfiles, None, CLSCTX_INPROC_SERVER)?;
         let description: Vec<u16> = DESCRIPTION.encode_utf16().collect();
+        // The 注 icon beside the DLL (staged by installuild.ps1); Windows Settings shows it
+        // in the keyboard list. Without the file Windows draws its default.
+        let icon = std::path::Path::new(&*dll).with_file_name(crate::langbar::ICON_FILE);
+        let icon: Vec<u16> = if icon.exists() {
+            icon.to_string_lossy().encode_utf16().collect()
+        } else {
+            Vec::new()
+        };
         profiles.RegisterProfile(
             &CLSID_TEXT_SERVICE,
             LANGID_ZH_TW,
             &GUID_PROFILE,
             &description,
-            &[],
+            &icon,
             0,
             HKL::default(),
             0,
@@ -63,9 +71,10 @@ pub fn register() -> Result<()> {
         // do): registers the TIP itself and enables the profile.
         if let Ok(old) = profiles.cast::<ITfInputProcessorProfiles>() {
             if let Err(e) = old.Register(&CLSID_TEXT_SERVICE) {
-                com::log(&format!("ITfInputProcessorProfiles::Register: {e}"));
+                com::error(&format!("ITfInputProcessorProfiles::Register: {e}"));
             }
-            let _ = old.EnableLanguageProfile(&CLSID_TEXT_SERVICE, LANGID_ZH_TW, &GUID_PROFILE, TRUE);
+            let _ =
+                old.EnableLanguageProfile(&CLSID_TEXT_SERVICE, LANGID_ZH_TW, &GUID_PROFILE, TRUE);
         }
         let categories: ITfCategoryMgr =
             CoCreateInstance(&CLSID_TF_CategoryMgr, None, CLSCTX_INPROC_SERVER)?;

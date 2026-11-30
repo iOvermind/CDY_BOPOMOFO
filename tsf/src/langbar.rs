@@ -15,7 +15,8 @@ use windows::Win32::Graphics::Gdi::{
     CreateBitmap, CreateCompatibleDC, CreateDIBSection, CreateFontW, DeleteDC, DeleteObject,
     DrawTextW, GdiFlush, SelectObject, SetBkMode, SetTextColor, ANTIALIASED_QUALITY, BITMAPINFO,
     BITMAPINFOHEADER, BI_RGB, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS,
-    DT_CENTER, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, FW_NORMAL, OUT_DEFAULT_PRECIS, TRANSPARENT,
+    DT_CENTER, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, FONT_WEIGHT, FW_BOLD, FW_NORMAL, HBITMAP,
+    OUT_DEFAULT_PRECIS, TRANSPARENT,
 };
 use windows::Win32::System::Ole::{
     CONNECT_E_ADVISELIMIT, CONNECT_E_CANNOTCONNECT, CONNECT_E_NOCONNECTION,
@@ -29,7 +30,7 @@ use windows::Win32::UI::TextServices::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, HICON, ICONINFO};
 
-use crate::com::{guard_com, log, ObjectCount};
+use crate::com::{debug, guard_com, ObjectCount};
 use crate::popup::DpiScope;
 use crate::service::Service;
 use crate::theme;
@@ -117,7 +118,7 @@ impl ITfLangBarItem_Impl for LangBarButton_Impl {
 impl ITfLangBarItemButton_Impl for LangBarButton_Impl {
     fn OnClick(&self, click: TfLBIClick, pt: &POINT, _area: *const RECT) -> Result<()> {
         guard_com("LangBar::OnClick", || {
-            log(&format!(
+            debug(&format!(
                 "langbar click {} at ({}, {})",
                 click.0, pt.x, pt.y
             ));
@@ -217,43 +218,168 @@ fn mode_icon(label: &str) -> Result<HICON> {
     } else {
         [255, 255, 255]
     };
-    text_icon(label, size, color, None, 7)
+    text_icon(label, size, color, None, MODE_GLYPH)
 }
 
 /// The settings window's icon: `label` in white on an accent-colored rounded square.
 pub fn tile_icon(label: &str, size: i32) -> Result<HICON> {
-    let a = theme::accent();
-    let q = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
-    text_icon(label, size.max(16), [255, 255, 255], Some([q(a.r), q(a.g), q(a.b)]), 5)
+    let size = size.max(16);
+    icon_from_pixels(size, &tile_pixels(label, size, theme::accent())?)
 }
 
-/// Draws `label` (font height `eighths`/8 of `size`) in `color`, on a `tile` color square
-/// when given. The caller owns the icon.
-fn text_icon(label: &str, size: i32, color: [u8; 3], tile: Option<[u8; 3]>, eighths: i32) -> Result<HICON> {
-    // SAFETY: GDI calls on objects created here and released before returning.
-    unsafe {
-        let info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: size,
-                biHeight: -size,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
+/// The 注 tile as an .ico file (default accent), for the uninstall list and Windows
+/// Settings' keyboard list; written beside the DLL by `rundll32 cdy_bopomofo.dll,WriteIcon`.
+pub const ICON_FILE: &str = "cdy_bopomofo.ico";
+const ICON_SIZES: [i32; 8] = [16, 20, 24, 32, 40, 48, 64, 256];
+
+fn tile_pixels(label: &str, size: i32, accent: theme::Rgba) -> Result<Vec<u8>> {
+    let q = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
+    text_pixels(
+        label,
+        size,
+        [255, 255, 255],
+        Some([q(accent.r), q(accent.g), q(accent.b)]),
+        TILE_GLYPH,
+    )
+}
+
+/// Builds an .ico file from top-down BGRA images (straight alpha), one per size.
+fn ico_file(images: &[(i32, Vec<u8>)]) -> Vec<u8> {
+    let header = 6 + 16 * images.len();
+    let mut out = Vec::new();
+    out.extend_from_slice(&[0, 0, 1, 0]);
+    out.extend_from_slice(&(images.len() as u16).to_le_bytes());
+    let mut bodies = Vec::new();
+    for (size, pixels) in images {
+        let size = *size;
+        let mask_row = ((size + 31) / 32 * 4) as usize;
+        let mut body = Vec::new();
+        for v in [40u32, size as u32, 2 * size as u32] {
+            body.extend_from_slice(&v.to_le_bytes());
+        }
+        body.extend_from_slice(&1u16.to_le_bytes());
+        body.extend_from_slice(&32u16.to_le_bytes());
+        body.extend_from_slice(&[0; 24]);
+        for row in pixels.chunks_exact(size as usize * 4).rev() {
+            body.extend_from_slice(row);
+        }
+        body.resize(body.len() + mask_row * size as usize, 0);
+        let side = if size >= 256 { 0 } else { size as u8 };
+        out.extend_from_slice(&[side, side, 0, 0]);
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&32u16.to_le_bytes());
+        out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+        out.extend_from_slice(&((header + bodies.len()) as u32).to_le_bytes());
+        bodies.extend_from_slice(&body);
+    }
+    out.extend_from_slice(&bodies);
+    out
+}
+
+/// `rundll32 cdy_bopomofo.dll,WriteIcon <folder>`: writes [`ICON_FILE`] into `folder`
+/// (install\build.ps1 stages it this way).
+///
+/// # Safety
+/// Called by rundll32 with a NUL-terminated wide argument string (or null).
+#[no_mangle]
+pub unsafe extern "system" fn WriteIconW(
+    _hwnd: windows::Win32::Foundation::HWND,
+    _inst: windows::Win32::Foundation::HINSTANCE,
+    cmd: windows::core::PCWSTR,
+    _show: i32,
+) {
+    crate::com::guard(
+        "WriteIcon",
+        || (),
+        || {
+            // SAFETY: rundll32 passes a NUL-terminated string (or null).
+            let folder = if cmd.is_null() {
+                String::new()
+            } else {
+                unsafe { cmd.to_string() }.unwrap_or_default()
+            };
+            let path = std::path::Path::new(folder.trim().trim_matches('"')).join(ICON_FILE);
+            let images: Result<Vec<_>> = ICON_SIZES
+                .iter()
+                .map(|&size| tile_pixels("注", size, theme::DEFAULT_ACCENT).map(|px| (size, px)))
+                .collect();
+            match images.map(|images| std::fs::write(&path, ico_file(&images))) {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => crate::com::error(&format!("cannot write {}: {e}", path.display())),
+                Err(e) => crate::com::error(&format!("cannot draw the icon: {e}")),
+            }
+        },
+    )
+}
+
+/// An icon label's font height, in sixteenths of the icon size, and weight.
+#[derive(Clone, Copy)]
+struct Glyph {
+    sixteenths: i32,
+    weight: FONT_WEIGHT,
+}
+
+const MODE_GLYPH: Glyph = Glyph {
+    sixteenths: 14,
+    weight: FW_NORMAL,
+};
+/// The 注 tile: bold at 5.5/8 of the tile, so it still reads at the taskbar's 16px.
+const TILE_GLYPH: Glyph = Glyph {
+    sixteenths: 11,
+    weight: FW_BOLD,
+};
+
+/// Draws `label` in `glyph` and `color`, on a `tile` color square when given. The caller
+/// owns the icon.
+fn text_icon(
+    label: &str,
+    size: i32,
+    color: [u8; 3],
+    tile: Option<[u8; 3]>,
+    glyph: Glyph,
+) -> Result<HICON> {
+    icon_from_pixels(size, &text_pixels(label, size, color, tile, glyph)?)
+}
+
+fn bgra_bitmap(size: i32) -> Result<(HBITMAP, *mut std::ffi::c_void)> {
+    let info = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: size,
+            biHeight: -size,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
             ..Default::default()
-        };
+        },
+        ..Default::default()
+    };
+    let mut bits = std::ptr::null_mut();
+    // SAFETY: `info` and `bits` outlive the call; the caller deletes the bitmap.
+    let bitmap = unsafe { CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0)? };
+    Ok((bitmap, bits))
+}
+
+/// Top-down BGRA pixels of `label` drawn as [`text_icon`] describes.
+fn text_pixels(
+    label: &str,
+    size: i32,
+    color: [u8; 3],
+    tile: Option<[u8; 3]>,
+    glyph: Glyph,
+) -> Result<Vec<u8>> {
+    let (bitmap, bits) = bgra_bitmap(size)?;
+    // SAFETY: GDI calls on objects created here and released before returning; `bits`
+    // holds size*size*4 bytes while `bitmap` lives.
+    unsafe {
         let dc = CreateCompatibleDC(None);
-        let mut bits = std::ptr::null_mut();
-        let bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut bits, None, 0)?;
         let old_bitmap = SelectObject(dc, bitmap);
         let font = CreateFontW(
-            -(size * eighths / 8),
+            -(size * glyph.sixteenths / 16),
             0,
             0,
             0,
-            FW_NORMAL.0 as i32,
+            glyph.weight.0 as i32,
             0,
             0,
             0,
@@ -281,14 +407,28 @@ fn text_icon(label: &str, size: i32, color: [u8; 3], tile: Option<[u8; 3]>, eigh
             DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
         );
         let _ = GdiFlush();
-        let pixels = std::slice::from_raw_parts_mut(bits as *mut u8, (size * size * 4) as usize);
+        let mut pixels =
+            std::slice::from_raw_parts(bits as *const u8, (size * size * 4) as usize).to_vec();
         match tile {
-            None => coverage_to_premultiplied(pixels, color),
-            Some(bg) => coverage_on_tile(pixels, size as usize, color, bg),
+            None => coverage_to_premultiplied(&mut pixels, color),
+            Some(bg) => coverage_on_tile(&mut pixels, size as usize, color, bg),
         }
         SelectObject(dc, old_font);
         SelectObject(dc, old_bitmap);
         let _ = DeleteObject(font);
+        let _ = DeleteObject(bitmap);
+        let _ = DeleteDC(dc);
+        Ok(pixels)
+    }
+}
+
+/// An icon from top-down premultiplied BGRA `pixels`. The caller owns the icon.
+fn icon_from_pixels(size: i32, pixels: &[u8]) -> Result<HICON> {
+    let (bitmap, bits) = bgra_bitmap(size)?;
+    // SAFETY: `bits` holds size*size*4 bytes while `bitmap` lives; GDI objects created
+    // here are released before returning.
+    unsafe {
+        std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits as *mut u8, pixels.len());
         let mask_bits = vec![0u8; ((size + 15) / 16 * 2 * size) as usize];
         let mask = CreateBitmap(size, size, 1, 1, Some(mask_bits.as_ptr() as *const _));
         let icon = CreateIconIndirect(&ICONINFO {
@@ -300,7 +440,6 @@ fn text_icon(label: &str, size: i32, color: [u8; 3], tile: Option<[u8; 3]>, eigh
         });
         let _ = DeleteObject(mask);
         let _ = DeleteObject(bitmap);
-        let _ = DeleteDC(dc);
         icon
     }
 }
@@ -317,6 +456,38 @@ mod tests {
         let mut px = [255, 255, 255, 0, 128, 128, 128, 0];
         coverage_to_premultiplied(&mut px, [0, 0, 0]);
         assert_eq!(px, [0, 0, 0, 255, 0, 0, 0, 128]);
+    }
+
+    #[test]
+    fn ico_file_holds_each_size_bottom_up() {
+        let red = [0, 0, 255, 255];
+        let mut px = vec![0u8; 16 * 16 * 4];
+        px[..4].copy_from_slice(&red); // top-left pixel
+        let big = vec![7u8; 256 * 256 * 4];
+        let ico = ico_file(&[(16, px), (256, big)]);
+        assert_eq!(&ico[..6], &[0, 0, 1, 0, 2, 0]);
+        let entry = |i: usize| &ico[6 + 16 * i..6 + 16 * (i + 1)];
+        let u32_at =
+            |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
+        assert_eq!(entry(0)[0], 16);
+        assert_eq!(entry(1)[0], 0, "256 is written as 0");
+        let (len, at) = (u32_at(entry(0), 8), u32_at(entry(0), 12));
+        assert_eq!(len, 40 + 16 * 16 * 4 + 4 * 16);
+        assert_eq!(at, 6 + 32);
+        assert_eq!(u32_at(&ico, at + 8), 32, "height counts the mask");
+        // bottom-up: the top-left pixel is the first pixel of the last row
+        let last_row = at + 40 + 15 * 16 * 4;
+        assert_eq!(&ico[last_row..last_row + 4], &red);
+        assert_eq!(u32_at(entry(1), 12), at + len);
+        assert_eq!(ico.len(), at + len + u32_at(entry(1), 8));
+    }
+
+    #[test]
+    fn the_tile_is_opaque_inside_and_clear_in_its_corners() {
+        let px = tile_pixels("注", 32, theme::DEFAULT_ACCENT).expect("pixels");
+        assert_eq!(px[3], 0, "corner");
+        let centre_left = (16 * 32 + 2) * 4;
+        assert_eq!(&px[centre_left..centre_left + 4], &[0xd4, 0x78, 0x00, 255]);
     }
 
     #[test]

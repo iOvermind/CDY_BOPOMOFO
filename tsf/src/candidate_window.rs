@@ -60,8 +60,9 @@ impl Content for Candidates {
             } else if hover == Some(Hit::Row(i)) {
                 c.fill_round(row.rect, ROW_RADIUS, p.hover);
             }
+            // 選字鍵 1–0 labels the tenth row 0.
             c.text(
-                &(i + 1).to_string(),
+                &((i + 1) % 10).to_string(),
                 row.number,
                 Font::Small,
                 p.text_secondary,
@@ -143,10 +144,13 @@ impl CandidateWindow {
             .fold(0.0, f32::max);
         let layout = candidate_layout(view.items.len(), widest, view.paged(), char_size);
         let size = (layout.width, layout.height);
+        // A full page's height picks the side, so a short page does not jump below the caret.
+        let page = crate::settings::Settings::load().selection_keys.page_size();
+        let room = candidate_layout(page.max(view.items.len()), widest, true, char_size).height;
         let content = self.popup.content();
         *content.shown.borrow_mut() = Some(Shown { view, layout });
         content.hover.set(None);
-        self.popup.show(size, anchor, GAP, palette);
+        self.popup.show(size, room, anchor, GAP, palette);
     }
 
     pub fn hide(&self) {

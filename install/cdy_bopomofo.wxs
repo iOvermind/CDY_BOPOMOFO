@@ -1,0 +1,124 @@
+<!--
+  CDY_BOPOMOFO
+  Copyright (c) 2026 Overmind / CDY_BOPOMOFO Project
+  Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE)
+
+  The MSI installer (WiX 5). Built by install\package.ps1, which passes:
+    Version  the release version (from Cargo.toml)
+    Stage    the folder install\build.ps1 staged (cdy_bopomofo.dll, data\cdy_bopomofo.cin)
+    Repo     the repository root (LICENSE, README.md, docs\THIRD_PARTY_NOTICES.md)
+
+  Each version installs into its own folder, Program Files\CDY_BOPOMOFO\<version>: the
+  input method DLL is loaded by every running application and cannot be overwritten, so an
+  upgrade puts the new DLL beside the old one, registers it, and leaves running
+  applications on the old copy until they restart. Files still in use when the old
+  version is removed go at the next restart; the installer never asks for one.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="注音輸入法 (CDY_BOPOMOFO)"
+           Manufacturer="Overmind"
+           Version="$(Version)"
+           UpgradeCode="16394E83-8F52-46C5-881E-121702B13B39"
+           Language="1028"
+           Codepage="950"
+           Scope="perMachine"
+           Compressed="yes">
+    <SummaryInformation Description="注音輸入法 (CDY_BOPOMOFO) $(Version)" />
+
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="已經裝了較新版本的注音輸入法 (CDY_BOPOMOFO)。" />
+    <MediaTemplate EmbedCab="yes" />
+    <Launch Condition="VersionNT64" Message="注音輸入法 (CDY_BOPOMOFO) 只支援 64 位元的 Windows。" />
+
+    <!-- Never offer to close applications or restart: running applications keep the old
+         DLL until they restart on their own. -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+
+    <!-- The installer's window is the input method's own (tsf/src/setup_ui.rs), drawn like
+         the settings window. It runs for the full UI (a double-click: welcome page first)
+         and the basic UI (msiexec /x and 解除安裝 in Windows Settings, which already asked:
+         progress at once), so Windows' own files-in-use dialog never shows. /qn (winget's
+         silent install) runs without any window. -->
+    <UI>
+      <EmbeddedUI Id="SetupUI" SourceFile="$(Stage)\cdy_bopomofo.dll" SupportBasicUI="yes" />
+    </UI>
+    <Property Id="REBOOT" Value="ReallySuppress" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/iOvermind/CDY_BOPOMOFO" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/iOvermind/CDY_BOPOMOFO" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Icon Id="ProductIcon" SourceFile="$(Stage)\cdy_bopomofo.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ProductIcon" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="CDY_BOPOMOFO">
+        <Component Id="License" Bitness="always64">
+          <File Id="License" Source="$(Repo)\LICENSE" Name="LICENSE.txt" />
+        </Component>
+        <Component Id="Readme" Bitness="always64">
+          <File Id="Readme" Source="$(Repo)\README.md" Name="README.md" />
+        </Component>
+        <Component Id="Notices" Bitness="always64">
+          <File Id="Notices" Source="$(Repo)\docs\THIRD_PARTY_NOTICES.md" Name="THIRD_PARTY_NOTICES.md" />
+        </Component>
+        <Directory Id="VERSIONFOLDER" Name="$(Version)">
+          <Component Id="Dll" Bitness="always64">
+            <File Id="DllFile" Source="$(Stage)\cdy_bopomofo.dll" />
+          </Component>
+          <!-- Beside the DLL: DllRegisterServer registers it as the keyboard list icon. -->
+          <Component Id="Icon" Bitness="always64">
+            <File Id="IconFile" Source="$(Stage)\cdy_bopomofo.ico" />
+          </Component>
+          <Directory Id="DATAFOLDER" Name="data">
+            <Component Id="Table" Bitness="always64">
+              <File Id="TableFile" Source="$(Stage)\data\cdy_bopomofo.cin" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <!-- Windows 11 Settings offers 鍵盤選項 only for Microsoft's own input methods, so the
+         settings window gets a Start menu entry instead. -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="SettingsShortcut" Bitness="always64">
+        <Shortcut Id="SettingsShortcut" Name="注音輸入法設定"
+                  Description="開啟注音輸入法 (CDY_BOPOMOFO) 的設定視窗"
+                  Target="[System64Folder]rundll32.exe"
+                  Arguments="&quot;[#DllFile]&quot;,OpenSettings"
+                  Icon="ProductIcon" WorkingDirectory="VERSIONFOLDER" />
+        <RegistryValue Root="HKLM" Key="Software\CDY_BOPOMOFO" Name="SettingsShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <ComponentRef Id="License" />
+      <ComponentRef Id="Readme" />
+      <ComponentRef Id="Notices" />
+      <ComponentRef Id="Dll" />
+      <ComponentRef Id="Icon" />
+      <ComponentRef Id="SettingsShortcut" />
+      <ComponentRef Id="Table" />
+    </Feature>
+
+    <!-- regsvr32 registers the COM server and the TSF profile (DllRegisterServer). -->
+    <CustomAction Id="Register" Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[System64Folder]regsvr32.exe&quot; /s &quot;[#DllFile]&quot;"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="Unregister" Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[System64Folder]regsvr32.exe&quot; /u /s &quot;[#DllFile]&quot;"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <!-- The installing user's order-overrides folder: Store apps run sandboxed and can
+         read it only if "ALL APPLICATION PACKAGES" (S-1-15-2-1) may. -->
+    <CustomAction Id="OpenOverridesFolder" Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[System64Folder]cmd.exe&quot; /c mkdir &quot;[AppDataFolder]CDY_BOPOMOFO&quot; 2&gt;nul &amp; &quot;[System64Folder]icacls.exe&quot; &quot;[AppDataFolder]CDY_BOPOMOFO&quot; /grant *S-1-15-2-1:(OI)(CI)RX"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="Unregister" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="Register" After="InstallFiles" Condition="NOT REMOVE" />
+      <Custom Action="OpenOverridesFolder" After="Register" Condition="NOT REMOVE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

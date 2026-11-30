@@ -37,7 +37,7 @@ use windows::Win32::UI::TextServices::{
 use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetGUIThreadInfo, GUITHREADINFO};
 
 use crate::candidate_window::CandidateWindow;
-use crate::com::{guard_com, log, ObjectCount};
+use crate::com::{error, guard_com, info, warn, ObjectCount};
 use crate::dictionary;
 use crate::settings::Settings;
 use crate::settings_window;
@@ -143,7 +143,7 @@ impl ITfFunction_Impl for TextService_Impl {
 impl ITfFnConfigure_Impl for TextService_Impl {
     fn Show(&self, _parent: HWND, _langid: u16, _profile: *const GUID) -> Result<()> {
         guard_com("Configure::Show", || {
-            log("configure requested");
+            info("configure requested");
             settings_window::launch();
             Ok(())
         })
@@ -239,6 +239,18 @@ impl ITfThreadMgrEventSink_Impl for TextService_Impl {
 
 /// One activation of the text service on a thread. Lives in an `Rc` so the popups,
 /// the language bar button and pending edit sessions can reach it.
+/// Whether keys can reach the engine, and if not why. Logged when it changes (never the
+/// keys themselves), to explain reports of keys typing English in the middle of 注音.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Typing {
+    NoDocument,
+    /// The IME is switched off (`GUID_COMPARTMENT_KEYBOARD_OPENCLOSE` is 0).
+    KeyboardClosed,
+    /// The document refuses input methods (password fields).
+    DocumentDisabled,
+    On,
+}
+
 pub struct Service {
     me: Weak<Service>,
     thread_mgr: ITfThreadMgr,
@@ -260,6 +272,8 @@ pub struct Service {
     active: Cell<bool>,
     /// Where the composition or caret was last seen, for when the app gives no layout.
     last_anchor: Cell<Option<ScreenRect>>,
+    /// The last [`Typing`] logged.
+    typing: Cell<Option<Typing>>,
 }
 
 impl Service {
@@ -290,6 +304,7 @@ impl Service {
             functions_advised: Cell::new(false),
             active: Cell::new(true),
             last_anchor: Cell::new(None),
+            typing: Cell::new(None),
         });
         // SAFETY: COM calls on the thread manager TSF handed us.
         let keys = unsafe {
@@ -312,7 +327,7 @@ impl Service {
                 .and_then(|s| s.AdviseSink(&ITfThreadMgrEventSink::IID, focus_sink))
             {
                 Ok(cookie) => service.focus_sink_cookie.set(Some(cookie)),
-                Err(e) => log(&format!("thread manager sink: {e}")),
+                Err(e) => error(&format!("thread manager sink: {e}")),
             }
             match service
                 .thread_mgr
@@ -320,7 +335,7 @@ impl Service {
                 .and_then(|s| s.AdviseSingleSink(client_id, &ITfFunctionProvider::IID, functions))
             {
                 Ok(()) => service.functions_advised.set(true),
-                Err(e) => log(&format!("function provider: {e}")),
+                Err(e) => error(&format!("function provider: {e}")),
             }
             let item: ITfLangBarItemButton = service.langbar.to_interface();
             match service
@@ -329,10 +344,10 @@ impl Service {
                 .and_then(|m| m.AddItem(&item))
             {
                 Ok(()) => {
-                    log("activated; language bar item added");
+                    info("activated; language bar item added");
                     service.langbar_added.set(true)
                 }
-                Err(e) => log(&format!("language bar item: {e}")),
+                Err(e) => error(&format!("language bar item: {e}")),
             }
         }
         Ok(service)
@@ -379,11 +394,26 @@ impl Service {
     /// Typing is off without a document, when the keyboard is closed (IME off), or when the
     /// document disables it (password fields).
     fn enabled(&self, ctx: Option<&ITfContext>) -> bool {
-        let Some(ctx) = ctx else {
-            return false;
+        let typing = match ctx {
+            None => Typing::NoDocument,
+            Some(_)
+                if compartment(&self.thread_mgr, &GUID_COMPARTMENT_KEYBOARD_OPENCLOSE)
+                    == Some(0) =>
+            {
+                Typing::KeyboardClosed
+            }
+            Some(ctx)
+                if compartment(ctx, &GUID_COMPARTMENT_KEYBOARD_DISABLED).unwrap_or(0) != 0 =>
+            {
+                Typing::DocumentDisabled
+            }
+            Some(_) => Typing::On,
         };
-        compartment(&self.thread_mgr, &GUID_COMPARTMENT_KEYBOARD_OPENCLOSE) != Some(0)
-            && compartment(ctx, &GUID_COMPARTMENT_KEYBOARD_DISABLED).unwrap_or(0) == 0
+        let previous = self.typing.replace(Some(typing));
+        if previous != Some(typing) {
+            info(&format!("typing: {previous:?} -> {typing:?}"));
+        }
+        typing == Typing::On
     }
 
     fn update_shift(&self, f: impl FnOnce(&mut LoneShift) -> bool) -> bool {
@@ -402,7 +432,7 @@ impl Service {
         if !self.enabled(ctx) {
             return false;
         }
-        self.refresh_dictionary();
+        self.refresh_settings();
         self.engine.borrow().clone().process_key(k).is_consumed()
     }
 
@@ -414,11 +444,24 @@ impl Service {
         if !self.enabled(ctx) {
             return false;
         }
-        self.refresh_dictionary();
+        self.refresh_settings();
+        let before = self.engine.borrow().ui();
         let result = self.engine.borrow_mut().process_key(k);
         match result {
             KeyResult::Pass => false,
             KeyResult::Consumed(effects) => {
+                // For tracking lost keystrokes: a key taken that changed nothing. Says only
+                // what state it came in, never which key.
+                if effects == Default::default() && self.engine.borrow().ui() == before {
+                    let state = if before.show_candidates {
+                        "the 候選清單 open"
+                    } else if before.composition.is_empty() {
+                        "nothing typed"
+                    } else {
+                        "a syllable half typed"
+                    };
+                    info(&format!("a key was ignored with {state}"));
+                }
                 self.apply(ctx.cloned(), effects, None);
                 true
             }
@@ -429,16 +472,19 @@ impl Service {
         self.enabled(ctx) && self.shift.get().is_tap(k) && Settings::load().shift_toggle
     }
 
-    /// Picks up a changed order-overrides file (saved by the settings window) before a new
-    /// syllable starts; never in the middle of one.
-    fn refresh_dictionary(&self) {
+    /// Picks up what the settings window saved (選字鍵, a changed order-overrides file)
+    /// before a new syllable starts; never in the middle of one.
+    fn refresh_settings(&self) {
         if self.engine.borrow().is_composing() {
             return;
         }
+        self.engine
+            .borrow_mut()
+            .set_selection_keys(Settings::load().selection_keys);
         let current = dictionary::shared();
         let mut dict = self.dict.borrow_mut();
         if !std::sync::Arc::ptr_eq(&dict, &current) {
-            log("dictionary reloaded");
+            info("dictionary reloaded");
             self.engine.borrow_mut().set_source(current.clone());
             *dict = current;
         }
@@ -447,6 +493,7 @@ impl Service {
     fn key_up(&self, ctx: Option<&ITfContext>, k: &KeyEvent) -> bool {
         let tap = self.update_shift(|s| s.key_up(k));
         if tap && self.enabled(ctx) && Settings::load().shift_toggle {
+            info("lone Shift");
             self.toggle_language(ctx.cloned());
             return true;
         }
@@ -462,6 +509,7 @@ impl Service {
         };
         self.langbar.set_chinese(chinese);
         let label = if chinese { "中" } else { "英" };
+        info(&format!("mode: {label}"));
         self.apply(ctx, Effects::default(), Some(Notice::Mode(label)));
     }
 
@@ -513,6 +561,9 @@ impl Service {
 
     /// The document lost focus: drop the unfinished syllable and close the popups.
     fn focus_lost(&self) {
+        if self.engine.borrow().is_composing() {
+            info("focus lost while composing; syllable dropped");
+        }
         self.shift.set(LoneShift::default());
         self.engine.borrow_mut().reset();
         self.hide_popups();
@@ -522,7 +573,24 @@ impl Service {
     }
 
     /// The application ended our composition itself (e.g. the user clicked elsewhere).
-    fn composition_terminated(&self) {
+    /// The application ended `ended` (not us). Only the composition being typed counts: an
+    /// application can report an older one late, after we ended it ourselves on a commit
+    /// and started the next one, and resetting then would drop what was typed since.
+    fn composition_terminated(&self, ended: Option<&ITfComposition>) {
+        let current = self.composition.borrow().clone();
+        let is_current = match (ended, &current) {
+            (Some(e), Some(c)) => same_object(e, c),
+            // no composition given: the application ended whatever there was
+            (None, _) => true,
+            (Some(_), None) => false,
+        };
+        let typing = self.engine.borrow().is_composing();
+        info(&format!(
+            "composition ended by the application: current={is_current} typing={typing}"
+        ));
+        if !is_current {
+            return;
+        }
         *self.composition.borrow_mut() = None;
         self.engine.borrow_mut().reset();
         self.hide_popups();
@@ -562,7 +630,7 @@ impl Service {
             Err(e) => e,
         };
         // The document stays as it was; at least keep the popups in step with the engine.
-        log(&format!("edit session refused: {refused}"));
+        warn(&format!("edit session refused: {refused}"));
         let ui = self.engine.borrow().ui();
         self.show_popups(&ui, None, notice);
     }
@@ -571,12 +639,12 @@ impl Service {
     fn edit(&self, ec: u32, ctx: &ITfContext, commit: Option<&str>, notice: Option<Notice>) {
         if let Some(text) = commit {
             if let Err(e) = self.commit_text(ec, ctx, text) {
-                log(&format!("commit: {e}"));
+                error(&format!("commit: {e}"));
             }
         }
         let ui = self.engine.borrow().ui();
         if let Err(e) = self.sync_composition(ec, ctx, &ui.composition) {
-            log(&format!("composition: {e}"));
+            error(&format!("composition: {e}"));
         }
         let anchor = self.text_rect(ec, ctx);
         self.show_popups(&ui, anchor, notice);
@@ -732,7 +800,7 @@ impl Service {
             match window {
                 Ok(w) => *self.candidates.borrow_mut() = Some(w),
                 Err(e) => {
-                    log(&format!("candidate window: {e}"));
+                    error(&format!("candidate window: {e}"));
                     return None;
                 }
             }
@@ -745,7 +813,7 @@ impl Service {
             match Toast::new() {
                 Ok(t) => *self.toast.borrow_mut() = Some(t),
                 Err(e) => {
-                    log(&format!("toast window: {e}"));
+                    error(&format!("toast window: {e}"));
                     return None;
                 }
             }
@@ -869,6 +937,14 @@ impl ITfEditSession_Impl for EditSession_Impl {
     }
 }
 
+/// Whether two interface pointers are the same COM object (compared by IUnknown).
+fn same_object(a: &ITfComposition, b: &ITfComposition) -> bool {
+    match (a.cast::<IUnknown>(), b.cast::<IUnknown>()) {
+        (Ok(a), Ok(b)) => a.as_raw() == b.as_raw(),
+        _ => false,
+    }
+}
+
 #[implement(ITfCompositionSink)]
 struct CompositionSink {
     service: Weak<Service>,
@@ -879,11 +955,11 @@ impl ITfCompositionSink_Impl for CompositionSink_Impl {
     fn OnCompositionTerminated(
         &self,
         _ec: u32,
-        _composition: Option<&ITfComposition>,
+        composition: Option<&ITfComposition>,
     ) -> Result<()> {
         guard_com("OnCompositionTerminated", || {
             if let Some(service) = self.service.upgrade() {
-                service.composition_terminated();
+                service.composition_terminated(composition);
             }
             Ok(())
         })

@@ -22,7 +22,7 @@ pub const VK_UP: u32 = 0x26;
 pub const VK_RIGHT: u32 = 0x27;
 pub const VK_DOWN: u32 = 0x28;
 pub const VK_DELETE: u32 = 0x2E;
-pub const VK_NUMPAD1: u32 = 0x61;
+pub const VK_NUMPAD0: u32 = 0x60;
 pub const VK_NUMPAD9: u32 = 0x69;
 
 /// A key press or release.
@@ -133,11 +133,11 @@ impl KeyEvent {
         }
     }
 
-    /// Candidate selection index (0-based) for keys 1-9 on the main row or number pad.
-    pub fn selection_index(&self) -> Option<usize> {
+    /// The digit of a number key on the main row (without Shift) or the number pad.
+    pub fn digit(&self) -> Option<u8> {
         match self.key_code {
-            0x31..=0x39 if !self.shift() => Some((self.key_code - 0x31) as usize),
-            VK_NUMPAD1..=VK_NUMPAD9 => Some((self.key_code - VK_NUMPAD1) as usize),
+            0x30..=0x39 if !self.shift() => Some((self.key_code - 0x30) as u8),
+            VK_NUMPAD0..=VK_NUMPAD9 => Some((self.key_code - VK_NUMPAD0) as u8),
             _ => None,
         }
     }
@@ -160,14 +160,14 @@ mod tests {
     }
 
     #[test]
-    fn selection_keys() {
-        assert_eq!(KeyEvent::new(0x31, '1' as u32).selection_index(), Some(0));
-        assert_eq!(KeyEvent::new(0x69, '9' as u32).selection_index(), Some(8));
-        assert_eq!(KeyEvent::new(0x30, '0' as u32).selection_index(), None);
+    fn digits_on_the_main_row_and_number_pad() {
+        assert_eq!(KeyEvent::new(0x31, '1' as u32).digit(), Some(1));
+        assert_eq!(KeyEvent::new(0x30, '0' as u32).digit(), Some(0));
+        assert_eq!(KeyEvent::new(0x69, '9' as u32).digit(), Some(9));
+        assert_eq!(KeyEvent::new(0x60, '0' as u32).digit(), Some(0));
+        assert_eq!(KeyEvent::new(0x41, 'a' as u32).digit(), None);
         assert_eq!(
-            KeyEvent::new(0x31, '!' as u32)
-                .with_down(VK_SHIFT)
-                .selection_index(),
+            KeyEvent::new(0x31, '!' as u32).with_down(VK_SHIFT).digit(),
             None
         );
     }

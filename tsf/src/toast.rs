@@ -78,7 +78,7 @@ impl Toast {
         let width = self.popup.graphics().measure(notice.text(), notice.font());
         let (w, h) = toast_size(width);
         *self.popup.content().shown.borrow_mut() = Some((notice, Rect::new(0.0, 0.0, w, h)));
-        self.popup.show((w, h), anchor, GAP, palette);
+        self.popup.show((w, h), h, anchor, GAP, palette);
         self.popup.hide_after(SHOW_MS);
     }
 

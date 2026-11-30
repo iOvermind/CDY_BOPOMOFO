@@ -1,0 +1,636 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T19:42:44Z",
+  "title": "Design System: 《注音輸入法》(CDY_BOPOMOFO)",
+  "extensions": {
+    "colorMeta": {
+      "system-accent": {
+        "role": "primary",
+        "displayName": "輔色",
+        "canonical": "使用中的輔色：自訂色，或跟隨 Windows 時的 AccentColor (預設 #0078d4)",
+        "tonalRamp": [
+          "#00162f",
+          "#003969",
+          "#005ba2",
+          "#0078d4",
+          "#599be1",
+          "#91bded",
+          "#c1daf6",
+          "#e9f2fc"
+        ]
+      },
+      "accent-ink-light": {
+        "role": "primary",
+        "displayName": "輔色墨（淺色）",
+        "canonical": "color-mix(in oklab, accent 82%, #000000)",
+        "tonalRamp": [
+          "#000e21",
+          "#00294f",
+          "#00447b",
+          "#005ba2",
+          "#4f84bb",
+          "#89acd3",
+          "#bcd0e7",
+          "#e7eef6"
+        ]
+      },
+      "accent-ink-dark": {
+        "role": "primary",
+        "displayName": "輔色墨（深色）",
+        "canonical": "color-mix(in oklab, accent 52%, #ffffff)",
+        "tonalRamp": [
+          "#1c2835",
+          "#445c76",
+          "#6b8eb5",
+          "#8dbaec",
+          "#a9cbf1",
+          "#c6ddf6",
+          "#dfecfa",
+          "#f3f8fd"
+        ]
+      },
+      "accent-wash": {
+        "role": "primary",
+        "displayName": "輔色薄塗",
+        "canonical": "accent at 24% opacity"
+      },
+      "accent-soft-light": {
+        "role": "primary",
+        "displayName": "輔色淡底（淺色）",
+        "canonical": "accent at 14% opacity"
+      },
+      "accent-soft-dark": {
+        "role": "primary",
+        "displayName": "輔色淡底（深色）",
+        "canonical": "accent at 26% opacity"
+      },
+      "on-accent-light": {
+        "role": "primary",
+        "displayName": "輔色上的字（淺色）"
+      },
+      "on-accent-dark": {
+        "role": "primary",
+        "displayName": "輔色上的字（深色）"
+      },
+      "popup-surface-light": {
+        "role": "neutral",
+        "displayName": "浮動視窗底（淺色）",
+        "canonical": "color-mix(in oklab, accent 20%, #fcfcfc)",
+        "tonalRamp": [
+          "#2e3338",
+          "#68717b",
+          "#a0adbd",
+          "#d1e2f6",
+          "#dce9f8",
+          "#e8f0fb",
+          "#f2f7fd",
+          "#fafcfe"
+        ]
+      },
+      "popup-surface-dark": {
+        "role": "neutral",
+        "displayName": "浮動視窗底（深色）",
+        "canonical": "color-mix(in oklab, accent 30%, #2c2c2c)",
+        "tonalRamp": [
+          "#04080e",
+          "#111d29",
+          "#203144",
+          "#2d435b",
+          "#5d6e82",
+          "#909caa",
+          "#bfc7cf",
+          "#e8ebee"
+        ]
+      },
+      "window-light": {
+        "role": "neutral",
+        "displayName": "設定視窗底（淺色）",
+        "canonical": "color-mix(in oklab, accent 12%, #f3f3f3)",
+        "tonalRamp": [
+          "#303337",
+          "#6c7279",
+          "#a7b0b9",
+          "#dae5f1",
+          "#e3ebf5",
+          "#ecf2f8",
+          "#f5f8fb",
+          "#fbfcfe"
+        ]
+      },
+      "window-dark": {
+        "role": "neutral",
+        "displayName": "設定視窗底（深色）",
+        "canonical": "color-mix(in oklab, accent 18%, #202020)",
+        "tonalRamp": [
+          "#020407",
+          "#0c121a",
+          "#18222d",
+          "#232f3d",
+          "#535d69",
+          "#899099",
+          "#bbbfc4",
+          "#e6e8ea"
+        ]
+      },
+      "title-light": {
+        "role": "neutral",
+        "displayName": "標題列（淺色）",
+        "canonical": "color-mix(in oklab, accent 18%, #f3f3f3)",
+        "tonalRamp": [
+          "#2d3236",
+          "#666f78",
+          "#9eaab7",
+          "#cedeef",
+          "#dae6f3",
+          "#e6eef7",
+          "#f1f6fb",
+          "#fafcfd"
+        ]
+      },
+      "title-dark": {
+        "role": "neutral",
+        "displayName": "標題列（深色）",
+        "canonical": "color-mix(in oklab, accent 24%, #202020)",
+        "tonalRamp": [
+          "#020509",
+          "#0c151f",
+          "#192634",
+          "#243547",
+          "#556371",
+          "#8a949f",
+          "#bcc2c8",
+          "#e7e9eb"
+        ]
+      },
+      "layer-light": {
+        "role": "neutral",
+        "displayName": "層（淺色）",
+        "tonalRamp": [
+          "#393939",
+          "#7e7e7e",
+          "#c1c1c1",
+          "#fbfbfb",
+          "#fcfcfc",
+          "#fdfdfd",
+          "#fefefe",
+          "#ffffff"
+        ]
+      },
+      "layer-dark": {
+        "role": "neutral",
+        "displayName": "層（深色）",
+        "canonical": "color-mix(in oklab, accent 10%, #272727)",
+        "tonalRamp": [
+          "#030405",
+          "#0f1216",
+          "#1c2228",
+          "#282f37",
+          "#575d64",
+          "#8c9095",
+          "#bdbfc2",
+          "#e7e8e9"
+        ]
+      },
+      "card-light": {
+        "role": "neutral",
+        "displayName": "卡片（淺色）"
+      },
+      "card-dark": {
+        "role": "neutral",
+        "displayName": "卡片（深色）"
+      },
+      "control-light": {
+        "role": "neutral",
+        "displayName": "控制項（淺色）"
+      },
+      "control-dark": {
+        "role": "neutral",
+        "displayName": "控制項（深色）"
+      },
+      "control-hover-light": {
+        "role": "neutral",
+        "displayName": "控制項懸停（淺色）"
+      },
+      "control-hover-dark": {
+        "role": "neutral",
+        "displayName": "控制項懸停（深色）"
+      },
+      "hover-light": {
+        "role": "neutral",
+        "displayName": "懸停（淺色）"
+      },
+      "hover-dark": {
+        "role": "neutral",
+        "displayName": "懸停（深色）"
+      },
+      "stroke-light": {
+        "role": "neutral",
+        "displayName": "細線（淺色）"
+      },
+      "stroke-dark": {
+        "role": "neutral",
+        "displayName": "細線（深色）"
+      },
+      "stroke-strong-light": {
+        "role": "neutral",
+        "displayName": "強線（淺色）"
+      },
+      "stroke-strong-dark": {
+        "role": "neutral",
+        "displayName": "強線（深色）"
+      },
+      "ink-light": {
+        "role": "neutral",
+        "displayName": "主要文字（淺色）",
+        "tonalRamp": [
+          "#020202",
+          "#080808",
+          "#121212",
+          "#1b1b1b",
+          "#4c4c4c",
+          "#838383",
+          "#b8b8b8",
+          "#e5e5e5"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "主要文字（深色）"
+      },
+      "ink-secondary-light": {
+        "role": "neutral",
+        "displayName": "次要文字（淺色）",
+        "tonalRamp": [
+          "#0f0f0f",
+          "#2c2c2c",
+          "#474747",
+          "#5f5f5f",
+          "#848484",
+          "#ababab",
+          "#cfcfcf",
+          "#eeeeee"
+        ]
+      },
+      "ink-secondary-dark": {
+        "role": "neutral",
+        "displayName": "次要文字（深色）"
+      },
+      "ink-tertiary-light": {
+        "role": "neutral",
+        "displayName": "第三層文字（淺色）",
+        "tonalRamp": [
+          "#1b1b1b",
+          "#434343",
+          "#696969",
+          "#8b8b8b",
+          "#a7a7a7",
+          "#c3c3c3",
+          "#dddddd",
+          "#f3f3f3"
+        ]
+      },
+      "ink-tertiary-dark": {
+        "role": "neutral",
+        "displayName": "第三層文字（深色）"
+      },
+      "error-light": {
+        "role": "neutral",
+        "displayName": "錯誤（淺色）",
+        "tonalRamp": [
+          "#2b0302",
+          "#611008",
+          "#961e13",
+          "#c42b1c",
+          "#d96a59",
+          "#ea9d8f",
+          "#f6c8c0",
+          "#fcebe8"
+        ]
+      },
+      "error-dark": {
+        "role": "neutral",
+        "displayName": "錯誤（深色）",
+        "tonalRamp": [
+          "#3a1f22",
+          "#804a50",
+          "#c4747d",
+          "#ff99a4",
+          "#ffb3ba",
+          "#ffcdd1",
+          "#ffe3e5",
+          "#fff5f6"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "candidate": {
+        "displayName": "候選字",
+        "purpose": "候選清單裡的字；小 18px、中 20px、大 24px。"
+      },
+      "candidate-number": {
+        "displayName": "候選字編號",
+        "purpose": "候選字的 1–9 編號與頁碼。"
+      },
+      "toast-mode": {
+        "displayName": "中/英提示",
+        "purpose": "「中」「英」「全形」「半形」。"
+      },
+      "toast-message": {
+        "displayName": "提示訊息",
+        "purpose": "較長的提示訊息。"
+      },
+      "page-title": {
+        "displayName": "頁面標題",
+        "purpose": "設定視窗的 H1（一般、候選清單、版權聲明）。"
+      },
+      "reading": {
+        "displayName": "讀音大字",
+        "purpose": "候選清單編輯頁頂端的讀音。"
+      },
+      "row-char": {
+        "displayName": "字序清單的字",
+        "purpose": "字序清單每一列的字。"
+      },
+      "field-char": {
+        "displayName": "新增字欄位",
+        "purpose": "新增字的單字欄位。"
+      },
+      "body": {
+        "displayName": "內文",
+        "purpose": "內文、按鈕、卡片標題、文字框。"
+      },
+      "body-strong": {
+        "displayName": "區塊標題",
+        "purpose": "H2：新增字、順序、修正檔內容。"
+      },
+      "group-head": {
+        "displayName": "聲母分組",
+        "purpose": "讀音晶片的聲母分組標題。"
+      },
+      "button-small": {
+        "displayName": "小按鈕文字",
+        "purpose": "分段控制、「所有讀音」、位置數字。"
+      },
+      "caption": {
+        "displayName": "說明",
+        "purpose": "說明文字、讀音數、訊息。"
+      },
+      "mono": {
+        "displayName": "等寬",
+        "purpose": "只用在修正檔預覽。"
+      },
+      "license": {
+        "displayName": "授權條文",
+        "purpose": "「版權聲明」頁的完整條文，自動換行。"
+      },
+      "tile": {
+        "displayName": "圖示方塊的字",
+        "purpose": "安裝視窗 44px 方塊裡的粗體「注」，與 .ico 同比例（5.5/8）。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "popup-system",
+        "value": "CS_DROPSHADOW + DWMWCP_ROUND",
+        "purpose": "候選清單與中/英提示的系統投影與 Windows 11 圓角；介面本身不畫。"
+      },
+      {
+        "name": "popup-acrylic",
+        "value": "Acrylic blur behind + tint at 72% (light) / 60% (dark)",
+        "purpose": "候選清單與中/英提示的背景材質：模糊後面的視窗，上面鋪輔色染色底。"
+      },
+      {
+        "name": "window-acrylic",
+        "value": "DWMSBT_TRANSIENTWINDOW + tint at 60%",
+        "purpose": "設定視窗的背景材質：模糊後面的視窗，上面鋪輔色染色底；不在前景時系統改畫純色。"
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px ink at 3px offset, radius = control radius + 3",
+        "purpose": "鍵盤焦點外框：只在用鍵盤移動焦點後出現，點滑鼠就消失；文字框不畫，改用 2px 輔色墨下緣。"
+      },
+      {
+        "name": "focus-ring-swatch",
+        "value": "0 0 0 2px ink at 6px offset, radius 10px",
+        "purpose": "色票的鍵盤焦點外框，畫在選取框外面。"
+      },
+      {
+        "name": "drag-lift-light",
+        "value": "0 2px 0 1px rgba(0, 0, 0, 0.12)",
+        "purpose": "字序清單中被拖動的列（淺色），沒有模糊。"
+      },
+      {
+        "name": "drag-lift-dark",
+        "value": "0 2px 0 1px rgba(0, 0, 0, 0.35)",
+        "purpose": "字序清單中被拖動的列（深色），沒有模糊。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "toast-hold",
+        "value": "1100ms",
+        "purpose": "中/英提示停留時間，無轉場。"
+      },
+      {
+        "name": "caret-blink",
+        "value": "530ms",
+        "purpose": "文字插入點閃爍。"
+      },
+      {
+        "name": "copied-hold",
+        "value": "1600ms",
+        "purpose": "「已複製」停留時間。"
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "候選清單",
+      "kind": "custom",
+      "refersTo": "candidate-row-selected",
+      "description": "每打完一個音就出現在游標下方的候選清單；反白列有輔色薄塗與指示條。",
+      "html": "<div class=\"ds-cand\"><div class=\"ds-cand-row ds-cand-sel\"><span class=\"ds-cand-num\">1</span><span class=\"ds-cand-char\">台</span></div><div class=\"ds-cand-row\"><span class=\"ds-cand-num\">2</span><span class=\"ds-cand-char\">抬</span></div><div class=\"ds-cand-row\"><span class=\"ds-cand-num\">3</span><span class=\"ds-cand-char\">檯</span></div><div class=\"ds-cand-foot\"><span>1/3</span><span class=\"ds-cand-pg\">‹ ›</span></div></div>",
+      "css": ".ds-cand { display: inline-flex; flex-direction: column; gap: 2px; min-width: 132px; padding: 4px; background: rgba(209, 226, 246, 0.72); backdrop-filter: blur(30px) saturate(1.25); border: 1px solid rgba(0, 0, 0, 0.16); border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); font-family: 'Microsoft JhengHei UI', 'Segoe UI', sans-serif; color: #1b1b1b; } .ds-cand-row { position: relative; display: flex; align-items: center; height: 36px; padding: 0 12px 0 10px; border-radius: 4px; cursor: default; } .ds-cand-row:hover { background: rgba(0, 0, 0, 0.037); } .ds-cand-sel, .ds-cand-sel:hover { background: rgba(0, 120, 212, 0.24); } .ds-cand-sel::before { content: ''; position: absolute; left: 0; top: 10px; width: 3px; height: 16px; border-radius: 1.5px; background: #005ba2; } .ds-cand-num { width: 22px; font: 12px 'Segoe UI', sans-serif; color: #5f5f5f; } .ds-cand-char { font-size: 20px; } .ds-cand-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; padding: 4px 4px 2px 10px; border-top: 1px solid rgba(0, 0, 0, 0.0578); font: 12px 'Segoe UI', sans-serif; color: #5f5f5f; }"
+    },
+    {
+      "name": "中/英提示",
+      "kind": "custom",
+      "refersTo": "toast-mode",
+      "description": "切換中/英或全形/半形時在游標旁出現 1100ms 的提示。",
+      "html": "<div class=\"ds-toast\">中</div>",
+      "css": ".ds-toast { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 12px; box-sizing: border-box; background: rgba(209, 226, 246, 0.72); backdrop-filter: blur(30px) saturate(1.25); border: 1px solid rgba(0, 0, 0, 0.16); border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); font: 500 20px 'Microsoft JhengHei UI', sans-serif; color: #1b1b1b; }"
+    },
+    {
+      "name": "主要按鈕",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "每個畫面最多一個，例如候選清單的「新增」。",
+      "html": "<button class=\"ds-btn-primary\">新增</button>",
+      "css": ".ds-btn-primary { height: 32px; padding: 0 14px; background: #005ba2; color: #ffffff; border: none; border-radius: 4px; font: 14px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; cursor: pointer; } .ds-btn-primary:hover { background: #0a5492; } .ds-btn-primary:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; } .ds-btn-primary:disabled { opacity: 0.45; cursor: default; }"
+    },
+    {
+      "name": "次要按鈕",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "「還原預設」「複製」等一般動作。",
+      "html": "<button class=\"ds-btn-secondary\">還原預設</button>",
+      "css": ".ds-btn-secondary { height: 32px; padding: 0 14px; background: rgba(255, 255, 255, 0.7); color: #1b1b1b; border: 1px solid rgba(0, 0, 0, 0.16); border-radius: 4px; font: 14px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; cursor: pointer; } .ds-btn-secondary:hover { background: rgba(249, 249, 249, 0.5); } .ds-btn-secondary:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; } .ds-btn-secondary:disabled { opacity: 0.45; cursor: default; }"
+    },
+    {
+      "name": "文字框",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "候選清單的搜尋框與新增字欄位；取得焦點時下緣換成 2px 輔色墨。",
+      "html": "<input class=\"ds-input\" placeholder=\"找字或注音，例如 台、ㄅㄢˋ、10\">",
+      "css": ".ds-input { width: 320px; height: 32px; padding: 0 11px; box-sizing: border-box; background: rgba(255, 255, 255, 0.7); color: #1b1b1b; border: 1px solid rgba(0, 0, 0, 0.0578); border-bottom: 1px solid #5f5f5f; border-radius: 4px; font: 14px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; } .ds-input::placeholder { color: #8b8b8b; } .ds-input:hover { background: rgba(249, 249, 249, 0.5); } .ds-input:focus, .ds-input:focus-visible { outline: none; background: #fbfbfb; border-bottom: 2px solid #005ba2; }"
+    },
+    {
+      "name": "讀音晶片",
+      "kind": "chip",
+      "refersTo": "reading-chip",
+      "description": "候選清單瀏覽頁的每個讀音；已修正的讀音外框是輔色墨。",
+      "html": "<button class=\"ds-chip\">ㄊㄞˊ <small>台抬檯臺… 30</small></button> <button class=\"ds-chip ds-chip-mod\">ㄕˋ <small>事是市世… 98</small></button>",
+      "css": ".ds-chip { height: 30px; padding: 0 10px; background: rgba(255, 255, 255, 0.72); color: #1b1b1b; border: 1px solid rgba(0, 0, 0, 0.0578); border-radius: 4px; font: 14px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; cursor: pointer; } .ds-chip small { margin-left: 6px; font-size: 12px; color: #5f5f5f; } .ds-chip:hover { background: #f4f5f6; border-color: rgba(0, 0, 0, 0.16); } .ds-chip:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 1px; } .ds-chip-mod, .ds-chip-mod:hover { border-color: #005ba2; }"
+    },
+    {
+      "name": "分段控制",
+      "kind": "custom",
+      "refersTo": "segment-selected",
+      "description": "色彩模式與候選字大小的選擇。",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-on\">跟隨系統</button><button>淺色</button><button>深色</button></div>",
+      "css": ".ds-seg { display: inline-flex; height: 30px; border: 1px solid rgba(0, 0, 0, 0.16); border-radius: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.7); } .ds-seg button { padding: 0 14px; border: none; border-left: 1px solid rgba(0, 0, 0, 0.0578); background: transparent; color: #1b1b1b; font: 13px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; cursor: pointer; } .ds-seg button:first-child { border-left: none; } .ds-seg button:hover { background: rgba(249, 249, 249, 0.5); } .ds-seg button:focus-visible { outline: 2px solid #1b1b1b; outline-offset: -2px; } .ds-seg .ds-seg-on, .ds-seg .ds-seg-on:hover { background: #005ba2; color: #ffffff; }"
+    },
+    {
+      "name": "開關",
+      "kind": "custom",
+      "refersTo": "toggle-on",
+      "description": "「按 Shift 切換中/英」的開啟／關閉。",
+      "html": "<label class=\"ds-toggle\">開啟 <input type=\"checkbox\" checked><span></span></label>",
+      "css": ".ds-toggle { display: inline-flex; align-items: center; gap: 12px; font: 14px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; color: #1b1b1b; cursor: pointer; } .ds-toggle input { position: absolute; opacity: 0; } .ds-toggle span { position: relative; width: 40px; height: 20px; box-sizing: border-box; border-radius: 10px; background: rgba(255, 255, 255, 0.7); border: 1px solid #5f5f5f; } .ds-toggle span::after { content: ''; position: absolute; top: 6px; left: 6px; width: 6px; height: 6px; border-radius: 50%; background: #5f5f5f; } .ds-toggle input:checked + span { background: #005ba2; border-color: #005ba2; } .ds-toggle input:checked + span::after { left: auto; right: 6px; background: #ffffff; } .ds-toggle input:focus-visible + span { outline: 2px solid #1b1b1b; outline-offset: 2px; }"
+    },
+    {
+      "name": "導覽項目",
+      "kind": "nav",
+      "refersTo": "nav-item-selected",
+      "description": "設定視窗左側的導覽；選中項目有懸停底與輔色墨指示條。「版權聲明」單獨貼在底部。",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-on\">一般</a><a>候選清單</a><a class=\"ds-nav-end\">版權聲明</a></nav>",
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 2px; width: 208px; height: 220px; } .ds-nav .ds-nav-end { margin-top: auto; } .ds-nav a { position: relative; display: flex; align-items: center; height: 36px; padding-left: 40px; border-radius: 4px; color: #1b1b1b; font: 14px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; cursor: pointer; } .ds-nav a:hover, .ds-nav .ds-nav-on { background: rgba(0, 0, 0, 0.037); } .ds-nav a:focus-visible { outline: 2px solid #1b1b1b; outline-offset: -2px; } .ds-nav .ds-nav-on::before { content: ''; position: absolute; left: 0; top: 10px; width: 3px; height: 16px; border-radius: 1.5px; background: #005ba2; }"
+    },
+    {
+      "name": "設定卡",
+      "kind": "card",
+      "refersTo": "settings-card",
+      "description": "一般頁的每一項設定：標題、說明，控制項靠右。",
+      "html": "<div class=\"ds-card\"><div><div class=\"ds-card-t\">候選字大小</div><div class=\"ds-card-d\">選單裡字的大小</div></div><div class=\"ds-card-c\">小 · 中 · 大</div></div>",
+      "css": ".ds-card { display: flex; align-items: center; justify-content: space-between; height: 68px; padding: 0 16px; box-sizing: border-box; background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(0, 0, 0, 0.0578); border-radius: 6px; font-family: 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; color: #1b1b1b; } .ds-card-t { font-size: 14px; } .ds-card-d { margin-top: 2px; font-size: 12px; color: #5f5f5f; } .ds-card-c { font-size: 14px; color: #5f5f5f; }"
+    },
+    {
+      "name": "色票面板",
+      "kind": "custom",
+      "refersTo": "accent-panel",
+      "description": "「輔色」選「自訂」時出現：Windows 的 48 個色票（這裡示範前 16 個）與色碼欄。",
+      "html": "<div class=\"ds-ap\"><div class=\"ds-ap-grid\"><button class=\"ds-sw\" style=\"background:#FFB900\" aria-label=\"#FFB900\"></button><button class=\"ds-sw\" style=\"background:#FF8C00\" aria-label=\"#FF8C00\"></button><button class=\"ds-sw\" style=\"background:#F7630C\" aria-label=\"#F7630C\"></button><button class=\"ds-sw\" style=\"background:#CA5010\" aria-label=\"#CA5010\"></button><button class=\"ds-sw\" style=\"background:#DA3B01\" aria-label=\"#DA3B01\"></button><button class=\"ds-sw\" style=\"background:#EF6950\" aria-label=\"#EF6950\"></button><button class=\"ds-sw\" style=\"background:#D13438\" aria-label=\"#D13438\"></button><button class=\"ds-sw\" style=\"background:#FF4343\" aria-label=\"#FF4343\"></button><button class=\"ds-sw\" style=\"background:#E74856\" aria-label=\"#E74856\"></button><button class=\"ds-sw ds-sw-on\" style=\"background:#E81123\" aria-label=\"#E81123\"></button><button class=\"ds-sw\" style=\"background:#EA005E\" aria-label=\"#EA005E\"></button><button class=\"ds-sw\" style=\"background:#C30052\" aria-label=\"#C30052\"></button><button class=\"ds-sw\" style=\"background:#E3008C\" aria-label=\"#E3008C\"></button><button class=\"ds-sw\" style=\"background:#BF0077\" aria-label=\"#BF0077\"></button><button class=\"ds-sw\" style=\"background:#C239B3\" aria-label=\"#C239B3\"></button><button class=\"ds-sw\" style=\"background:#9A0089\" aria-label=\"#9A0089\"></button></div><div class=\"ds-ap-hex\"><span>色碼</span><input class=\"ds-ap-in\" value=\"#E81123\"><small>按 Enter 套用</small></div></div>",
+      "css": ".ds-ap { width: 360px; padding: 16px; background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(0, 0, 0, 0.0578); border-radius: 6px; font-family: 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; color: #1b1b1b; } .ds-ap-grid { display: grid; grid-template-columns: repeat(8, 36px); gap: 6px; } .ds-sw { width: 36px; height: 36px; border: none; border-radius: 4px; cursor: pointer; } .ds-sw:hover { outline: 1px solid #5f5f5f; outline-offset: 2px; } .ds-sw-on { outline: 2px solid #1b1b1b; outline-offset: 2px; } .ds-sw:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 6px; } .ds-ap-hex { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; } .ds-ap-in { width: 120px; height: 32px; padding: 0 11px; box-sizing: border-box; background: #fbfbfb; border: 1px solid rgba(0, 0, 0, 0.0578); border-bottom: 2px solid #005ba2; border-radius: 4px; font: 14px 'Segoe UI', sans-serif; } .ds-ap-hex small { margin-left: 2px; font-size: 12px; color: #5f5f5f; }"
+    },
+    {
+      "name": "符號表",
+      "kind": "custom",
+      "refersTo": "candidate-row-selected",
+      "description": "按 ` 開的符號表第一層：同一個候選清單，每列是分類名稱。",
+      "html": "<div class=\"ds-sym\"><div class=\"ds-sym-row ds-sym-sel\"><span class=\"ds-sym-num\">1</span><span>標點</span></div><div class=\"ds-sym-row\"><span class=\"ds-sym-num\">2</span><span>括號</span></div><div class=\"ds-sym-row\"><span class=\"ds-sym-num\">3</span><span>直式括號</span></div><div class=\"ds-sym-row\"><span class=\"ds-sym-num\">4</span><span>圖形</span></div><div class=\"ds-sym-row\"><span class=\"ds-sym-num\">5</span><span>箭頭</span></div><div class=\"ds-sym-row\"><span class=\"ds-sym-num\">6</span><span>單位</span></div><div class=\"ds-sym-row\"><span class=\"ds-sym-num\">7</span><span>數學</span></div><div class=\"ds-sym-row\"><span class=\"ds-sym-num\">8</span><span>框線</span></div><div class=\"ds-sym-row\"><span class=\"ds-sym-num\">9</span><span>方塊</span></div><div class=\"ds-sym-foot\"><span>1/2</span><span>‹ ›</span></div></div>",
+      "css": ".ds-sym { display: inline-flex; flex-direction: column; gap: 2px; min-width: 132px; padding: 4px; background: rgba(209, 226, 246, 0.72); backdrop-filter: blur(30px) saturate(1.25); border: 1px solid rgba(0, 0, 0, 0.16); border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); font: 20px 'Microsoft JhengHei UI', sans-serif; color: #1b1b1b; } .ds-sym-row { position: relative; display: flex; align-items: center; height: 36px; padding: 0 12px 0 10px; border-radius: 4px; } .ds-sym-row:hover { background: rgba(0, 0, 0, 0.037); } .ds-sym-sel, .ds-sym-sel:hover { background: rgba(0, 120, 212, 0.24); } .ds-sym-sel::before { content: ''; position: absolute; left: 0; top: 10px; width: 3px; height: 16px; border-radius: 1.5px; background: #005ba2; } .ds-sym-num { width: 22px; font: 12px 'Segoe UI', sans-serif; color: #5f5f5f; } .ds-sym-foot { display: flex; justify-content: space-between; margin-top: 2px; padding: 4px 4px 2px 10px; border-top: 1px solid rgba(0, 0, 0, 0.0578); font: 12px 'Segoe UI', sans-serif; color: #5f5f5f; }"
+    },
+    {
+      "name": "鍵盤焦點",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "用 Tab 走到控制項時的焦點外框：外 3px、2px 主要文字色、圓角 = 控制項圓角 + 3。",
+      "html": "<button class=\"ds-fr\">還原預設</button>",
+      "css": ".ds-fr { height: 32px; padding: 0 14px; background: rgba(255, 255, 255, 0.7); color: #1b1b1b; border: 1px solid rgba(0, 0, 0, 0.16); border-radius: 4px; font: 14px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; outline: 2px solid #1b1b1b; outline-offset: 3px; cursor: pointer; } .ds-fr:hover { background: rgba(249, 249, 249, 0.5); } .ds-fr:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 3px; }"
+    },
+    {
+      "name": "滑桿",
+      "kind": "custom",
+      "refersTo": "settings-card",
+      "description": "不透明度滑桿：數值在左，軌道 200×4px，已填的一段是輔色墨；每 1% 一格。",
+      "html": "<div class=\"ds-slider\"><span>70%</span><input type=\"range\" min=\"50\" max=\"90\" value=\"70\" aria-label=\"候選清單不透明度\"></div>",
+      "css": ".ds-slider { display: flex; align-items: center; gap: 12px; font: 14px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; color: #1b1b1b; } .ds-slider input { appearance: none; width: 200px; height: 4px; border-radius: 2px; background: linear-gradient(#005ba2, #005ba2) 0 / 50% 100% no-repeat, #8b8b8b; } .ds-slider input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fbfbfb; border: 1px solid rgba(0, 0, 0, 0.16); box-shadow: inset 0 0 0 4px #fbfbfb, inset 0 0 0 10px #005ba2; } .ds-slider input:hover::-webkit-slider-thumb { box-shadow: inset 0 0 0 3px #fbfbfb, inset 0 0 0 10px #005ba2; } .ds-slider input:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 6px; }"
+    },
+    {
+      "name": "版權聲明",
+      "kind": "card",
+      "refersTo": "license-block",
+      "description": "「版權聲明」頁的一項：卡片寫名稱、版權人、授權與用途，下面是自動換行的完整條文與「複製條文」。",
+      "html": "<div class=\"ds-credit\"><div class=\"ds-credit-card\"><div class=\"ds-credit-n\">小麥注音輸入法 (McBopomofo) 資料</div><div class=\"ds-credit-l\">Copyright (c) 2011-2026 Mengjuei Hsieh et al.</div><div class=\"ds-credit-l\">授權：MIT License</div><div class=\"ds-credit-l\">用途：字表的讀音與字序、符號表的符號</div></div><pre class=\"ds-credit-t\">MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction...</pre><button class=\"ds-credit-b\">複製條文</button></div>",
+      "css": ".ds-credit { display: flex; flex-direction: column; gap: 4px; font-family: 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; color: #1b1b1b; } .ds-credit-card { padding: 13px 16px 12px; background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(0, 0, 0, 0.0578); border-radius: 6px; } .ds-credit-n { font-size: 14px; font-weight: 600; margin-bottom: 4px; } .ds-credit-l { font-size: 12px; line-height: 18px; color: #5f5f5f; } .ds-credit-t { margin: 0; padding: 12px 14px; background: #fbfbfb; border: 1px solid rgba(0, 0, 0, 0.0578); border-radius: 6px; font: 12px/18px 'Cascadia Mono', monospace; white-space: pre-wrap; } .ds-credit-b { align-self: flex-end; margin-top: 4px; height: 32px; padding: 0 14px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.0578); background: rgba(255, 255, 255, 0.7); font: 14px 'Segoe UI', sans-serif; color: #1b1b1b; cursor: pointer; } .ds-credit-b:hover { background: rgba(249, 249, 249, 0.5); } .ds-credit-b:focus-visible { outline: 2px solid #1b1b1b; outline-offset: 3px; }"
+    },
+    {
+      "name": "安裝視窗標頭",
+      "kind": "custom",
+      "refersTo": "settings-card",
+      "description": "安裝視窗左上：44px 輔色圓角方塊裡的粗體「注」，右邊名稱與版本。",
+      "html": "<div class=\"ds-setup\"><div class=\"ds-setup-tile\">注</div><div><div class=\"ds-setup-n\">注音輸入法</div><div class=\"ds-setup-v\">CDY_BOPOMOFO · 版本 0.1.0</div></div></div>",
+      "css": ".ds-setup { display: flex; align-items: center; gap: 16px; font-family: 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; color: #1b1b1b; } .ds-setup-tile { width: 44px; height: 44px; border-radius: 8px; background: #005ba2; color: #ffffff; display: grid; place-items: center; font: 700 30px 'Microsoft JhengHei UI', sans-serif; } .ds-setup-n { font-size: 28px; font-weight: 600; } .ds-setup-v { font-size: 12px; color: #5f5f5f; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "老注音，新外衣",
+    "overview": "手感是舊注音的：一個音、一個字，同一個音的字永遠在同一個位置，打久了手指記得「台」是 1、「抬」是 2。外觀是 Windows 11 的：版面、字型、圓角與色彩照微軟注音，整個介面染上輔色（預設跟隨系統，也可以自選），跟著系統切換深色與淺色。兩者的界線很清楚——**節奏不讓步，外觀跟系統走**。任何新畫面先問兩件事：會不會打斷一音一選的節奏？微軟注音會怎麼畫？\n\n介面分成兩種密度。打字時出現的候選清單與中/英提示是小而安靜的浮動視窗，貼在游標旁、不搶焦點、選完就消失。設定視窗是一般大小的 Windows 11 設定頁，左邊導覽、右邊卡片，讓使用者慢慢整理字序。",
+    "keyCharacteristics": [
+      "打字時的介面只有一個動作：選字。沒有預選、沒有猜測，也沒有多餘的按鈕。",
+      "輔色染滿整個視窗底色，不只是反白標示；底色半透明，透出後面視窗的 Acrylic 模糊。",
+      "深色與淺色兩套色值成對存在，沒有只為一種模式設計的元件。",
+      "圓角、字型與控制項尺寸照 Windows 11 的 Fluent 慣例。"
+    ],
+    "rules": [
+      {
+        "name": "The Whole-Window Tint Rule",
+        "body": "輔色必須染滿整個視窗的底色（浮動視窗 20%／30%，設定視窗 12%／18%），不能只出現在反白或按鈕上。染色層半透明地鋪在系統材質上，不透明度由使用者在 50%–90% 之間自己調（候選清單、設定視窗各一個），下限 50% 讓染色仍是主角。",
+        "section": "colors"
+      },
+      {
+        "name": "The Paired Modes Rule",
+        "body": "每一個顏色都有淺色與深色兩個值，依「色彩模式」設定（跟隨系統、淺色、深色）切換；新增顏色時兩個值必須一起定義。",
+        "section": "colors"
+      },
+      {
+        "name": "The Mixed-Not-Raw Rule",
+        "body": "介面上只用混合過的輔色（輔色墨、薄塗、淡底），原始的顏色只出現在顯示顏色本身的色塊上：「輔色」設定卡的色塊、自訂輔色的色票，以及「注」圖示的方塊（圖示代表輸入法本身，用純色才在工作列與清單裡認得出來）。",
+        "section": "colors"
+      },
+      {
+        "name": "The Character Leads Rule",
+        "body": "要被選的字永遠用 Microsoft JhengHei UI，而且比同一畫面的介面文字大：候選字 18–24px 對編號 12px，字序清單的字 22px 對內文 14px。",
+        "section": "typography"
+      },
+      {
+        "name": "The Size Setting Rule",
+        "body": "候選字大小只有三檔（小 18px、中 20px、大 24px），候選清單的列高跟著改（字級 + 16px）；其他文字不跟著縮放。",
+        "section": "typography"
+      },
+      {
+        "name": "The Tone-Not-Shadow Rule",
+        "body": "層次用色調與不透明度表現；陰影與模糊只來自系統，介面自己不畫，唯一例外是拖曳中的那一列。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** 讓每一個浮動視窗的底色都帶輔色：候選清單與中/英提示用 `popup-surface-*`，設定視窗用 `window-*`。",
+      "**Do** 新增顏色時同時定義淺色與深色兩個值。",
+      "**Do** 讓要被選的字用 Microsoft JhengHei UI，並比旁邊的介面文字大。",
+      "**Do** 浮動視窗用系統的陰影與 Windows 11 圓角，外框 1px 強線、圓角 8px。",
+      "**Do** 把同一列的文字框與按鈕做成同高（32px）。",
+      "**Do** 讓每個控制項都能用 Tab 走到並顯示焦點外框；一組單選（分段、色票）只算一個 Tab 停點，用方向鍵換選。",
+      "**Do** 讓設定視窗標題顯示「《注音輸入法》(CDY_BOPOMOFO) 設定」。"
+    ],
+    "donts": [
+      "**Don't** 在候選清單預選或標示「建議」的字：反白只代表鍵盤游標的位置。",
+      "**Don't** 讓浮動視窗取得焦點或跟著打字的程式之外的東西移動。",
+      "**Don't** 在介面上直接用原始的輔色當底色或文字色，一律用混合過的版本；色塊與色票例外。",
+      "**Don't** 在介面上自己畫陰影、光暈、模糊或漸層；模糊只用系統的 Acrylic，拖曳中的列是唯一自己畫的陰影。",
+      "**Don't** 沿用 PIME 或微軟的圖示檔，圖示一律用文字與線條繪製；安裝用的 `cdy_bopomofo.ico` 也是建置時由 DLL 畫出來的。",
+      "**Don't** 加入轉場動畫拖慢選字；提示與選單都是立即出現、立即消失。"
+    ]
+  }
+}

@@ -12,40 +12,45 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use windows::core::{w, Result, PCWSTR};
+use windows::core::{s, w, Result, PCWSTR};
 use windows::Win32::Foundation::{
-    GetLastError, ERROR_CLASS_ALREADY_EXISTS, ERROR_CLASS_DOES_NOT_EXIST, HINSTANCE, HWND, LPARAM,
-    LRESULT, POINT, RECT, WPARAM,
+    GetLastError, BOOL, ERROR_CLASS_ALREADY_EXISTS, ERROR_CLASS_DOES_NOT_EXIST, HINSTANCE, HWND,
+    LPARAM, LRESULT, POINT, RECT, WPARAM,
 };
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D1_ALPHA_MODE_IGNORE, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_POINT_2F, D2D_RECT_F, D2D_SIZE_U,
+    D2D1_ALPHA_MODE_IGNORE, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
+    D2D_POINT_2F, D2D_RECT_F, D2D_SIZE_U,
 };
 use windows::Win32::Graphics::Direct2D::{
     D2D1CreateFactory, ID2D1Factory, ID2D1HwndRenderTarget, ID2D1SolidColorBrush, ID2D1StrokeStyle,
-    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_CAP_STYLE_FLAT, D2D1_ELLIPSE, D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID, D2D1_DRAW_TEXT_OPTIONS_CLIP,
-    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT,
-    D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_LINE_JOIN_ROUND, D2D1_PRESENT_OPTIONS_NONE,
-    D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1_RENDER_TARGET_USAGE_NONE,
-    D2D1_ROUNDED_RECT, D2D1_STROKE_STYLE_PROPERTIES,
+    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID,
+    D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_ELLIPSE, D2D1_FACTORY_TYPE_SINGLE_THREADED,
+    D2D1_FEATURE_LEVEL_DEFAULT, D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_LINE_JOIN_ROUND,
+    D2D1_PRESENT_OPTIONS_NONE, D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT,
+    D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT, D2D1_STROKE_STYLE_PROPERTIES,
+    D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
 };
 use windows::Win32::Graphics::DirectWrite::{
     DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, DWRITE_FACTORY_TYPE_SHARED,
     DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT,
-    DWRITE_FONT_WEIGHT_MEDIUM, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-    DWRITE_LINE_SPACING_METHOD_UNIFORM, DWRITE_MEASURING_MODE_NATURAL,
-    DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT,
-    DWRITE_TEXT_ALIGNMENT_CENTER,
+    DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_WEIGHT_MEDIUM, DWRITE_FONT_WEIGHT_NORMAL,
+    DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_LINE_SPACING_METHOD_UNIFORM,
+    DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT, DWRITE_TEXT_ALIGNMENT_CENTER,
     DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_NO_WRAP,
+    DWRITE_WORD_WRAPPING_WRAP,
 };
 use windows::Win32::Graphics::Dwm::{
-    DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+    DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE,
+    DWMWCP_ROUND, DWMWINDOWATTRIBUTE,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, EndPaint, GetMonitorInfoW, InvalidateRect, MonitorFromRect, MONITORINFO,
     MONITOR_DEFAULTTONEAREST, PAINTSTRUCT,
 };
-use windows::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+use windows::Win32::UI::Controls::{MARGINS, WM_MOUSELEAVE};
 use windows::Win32::UI::HiDpi::{
     GetDpiForMonitor, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, MDT_EFFECTIVE_DPI,
@@ -63,7 +68,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use crate::candidate_window::Candidates;
 use crate::com;
 use crate::layout::{self, Rect, ScreenRect};
-use crate::theme::{Palette, Rgba};
+use crate::theme::{Palette, Rgba, TintOpacity};
 use crate::toast::ToastContent;
 
 /// What a popup draws and how it reacts to the mouse. Methods take `&self`: state that
@@ -88,12 +93,12 @@ pub fn unregister_classes() -> bool {
         ToastContent::CLASS,
         crate::settings_window::CLASS,
     ]
-        .iter()
-        .all(|class| {
-            // SAFETY: plain Win32 call with a static class name.
-            unsafe { UnregisterClassW(*class, instance) }.is_ok()
-                || unsafe { GetLastError() } == ERROR_CLASS_DOES_NOT_EXIST
-        })
+    .iter()
+    .all(|class| {
+        // SAFETY: plain Win32 call with a static class name.
+        unsafe { UnregisterClassW(*class, instance) }.is_ok()
+            || unsafe { GetLastError() } == ERROR_CLASS_DOES_NOT_EXIST
+    })
 }
 
 /// Switches the calling thread to per-monitor-v2 DPI awareness until dropped.
@@ -148,9 +153,13 @@ pub enum Font {
     Mono,
     /// Field text, 18px centered (the add-character field).
     FieldChar,
+    /// The 注 on the installer's 44px tile: bold, 5.5/8 of the tile like the icon.
+    Tile,
+    /// A license text on the 版權聲明 page: 12px monospace, top-aligned, wrapped.
+    License,
 }
 
-const FONT_COUNT: usize = 15;
+const FONT_COUNT: usize = 17;
 
 pub struct Graphics {
     d2d: ID2D1Factory,
@@ -161,6 +170,8 @@ pub struct Graphics {
     target: RefCell<Option<ID2D1HwndRenderTarget>>,
     dpi: Cell<u32>,
     palette: Cell<Palette>,
+    /// Background opacity over a backdrop, or `None` when opaque.
+    backdrop: Cell<Option<TintOpacity>>,
 }
 
 /// family, size, weight, alignment, top-aligned (multi-line) for each [`Font`].
@@ -187,6 +198,8 @@ fn font_spec(font: Font) -> (PCWSTR, f32, DWRITE_FONT_WEIGHT, DWRITE_TEXT_ALIGNM
         Font::Reading => (cjk, 30.0, DWRITE_FONT_WEIGHT_MEDIUM, lead, false),
         Font::Mono => (w!("Cascadia Mono"), 13.0, normal, lead, true),
         Font::FieldChar => (cjk, 18.0, normal, center, false),
+        Font::Tile => (cjk, 30.0, DWRITE_FONT_WEIGHT_BOLD, center, false),
+        Font::License => (w!("Cascadia Mono"), 12.0, normal, lead, true),
     }
 }
 
@@ -206,9 +219,15 @@ const ALL_FONTS: [Font; FONT_COUNT] = [
     Font::Reading,
     Font::Mono,
     Font::FieldChar,
+    Font::Tile,
+    Font::License,
 ];
 
-fn create_format(dwrite: &IDWriteFactory, font: Font, size: Option<f32>) -> Result<IDWriteTextFormat> {
+fn create_format(
+    dwrite: &IDWriteFactory,
+    font: Font,
+    size: Option<f32>,
+) -> Result<IDWriteTextFormat> {
     let (family, default_size, weight, align, top) = font_spec(font);
     // SAFETY: plain DirectWrite calls with valid arguments.
     unsafe {
@@ -227,9 +246,15 @@ fn create_format(dwrite: &IDWriteFactory, font: Font, size: Option<f32>) -> Resu
         } else {
             DWRITE_PARAGRAPH_ALIGNMENT_CENTER
         })?;
-        f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+        let license = matches!(font, Font::License);
+        f.SetWordWrapping(if license {
+            DWRITE_WORD_WRAPPING_WRAP
+        } else {
+            DWRITE_WORD_WRAPPING_NO_WRAP
+        })?;
         if top {
-            f.SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, 21.0, 16.0)?;
+            let (line, baseline) = if license { (18.0, 14.0) } else { (21.0, 16.0) };
+            f.SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, line, baseline)?;
         }
         Ok(f)
     }
@@ -266,6 +291,7 @@ impl Graphics {
                 target: RefCell::new(None),
                 dpi: Cell::new(96),
                 palette: Cell::new(Palette::current()),
+                backdrop: Cell::new(None),
             })
         }
     }
@@ -284,7 +310,7 @@ impl Graphics {
                 self.formats.borrow_mut()[Font::Candidate as usize] = f;
                 self.candidate_size.set(size);
             }
-            Err(e) => com::log(&format!("candidate font: {e}")),
+            Err(e) => com::warn(&format!("candidate font: {e}")),
         }
     }
 
@@ -299,6 +325,21 @@ impl Graphics {
     /// The palette whose `background` the next paint clears to.
     pub fn set_palette(&self, palette: Palette) {
         self.palette.set(palette);
+    }
+
+    /// Paints the background at `opacity` over a DWM system backdrop ([`enable_backdrop`]),
+    /// or opaque when `None`.
+    pub fn set_backdrop(&self, opacity: Option<TintOpacity>) {
+        if self.backdrop.replace(opacity).is_some() != opacity.is_some() {
+            self.reset_target();
+        }
+    }
+
+    /// A new opacity for the backdrop tint; no effect while painting opaque.
+    pub fn set_tint(&self, opacity: TintOpacity) {
+        if self.backdrop.get().is_some() {
+            self.backdrop.set(Some(opacity));
+        }
     }
 
     /// Drops the render target (after a resize or device loss it is recreated).
@@ -319,6 +360,19 @@ impl Graphics {
         ok.map_or(0.0, |()| metrics.widthIncludingTrailingWhitespace)
     }
 
+    /// The height of `text` laid out `width` wide (a wrapping font wraps to it).
+    pub fn text_height(&self, text: &str, font: Font, width: f32) -> f32 {
+        let text: Vec<u16> = text.encode_utf16().collect();
+        let mut metrics = DWRITE_TEXT_METRICS::default();
+        // SAFETY: the layout reads `text` during the call only.
+        let ok = unsafe {
+            self.dwrite
+                .CreateTextLayout(&text, &self.format(font), width.max(1.0), 1.0e6)
+                .and_then(|layout| layout.GetMetrics(&mut metrics))
+        };
+        ok.map_or(0.0, |()| metrics.height)
+    }
+
     pub fn render(&self, hwnd: HWND, content: &dyn Fn(&Canvas)) {
         let mut client = RECT::default();
         // SAFETY: `hwnd` is the live window being painted.
@@ -335,7 +389,12 @@ impl Graphics {
                 r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
                 pixelFormat: D2D1_PIXEL_FORMAT {
                     format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                    alphaMode: D2D1_ALPHA_MODE_IGNORE,
+                    // Over a backdrop DWM reads the alpha channel; elsewhere it is ignored.
+                    alphaMode: if self.backdrop.get().is_some() {
+                        D2D1_ALPHA_MODE_PREMULTIPLIED
+                    } else {
+                        D2D1_ALPHA_MODE_IGNORE
+                    },
                 },
                 dpiX: 0.0,
                 dpiY: 0.0,
@@ -351,7 +410,7 @@ impl Graphics {
             match unsafe { self.d2d.CreateHwndRenderTarget(&props, &hwnd_props) } {
                 Ok(t) => *slot = Some(t),
                 Err(e) => {
-                    com::log(&format!("CreateHwndRenderTarget: {e}"));
+                    com::error(&format!("CreateHwndRenderTarget: {e}"));
                     return;
                 }
             }
@@ -368,7 +427,15 @@ impl Graphics {
             target.SetDpi(dpi, dpi);
             target.BeginDraw();
             let palette = self.palette.get();
-            target.Clear(Some(&color(palette.background)));
+            let background = match self.backdrop.get() {
+                Some(opacity) => {
+                    // ClearType needs an opaque surface.
+                    target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+                    palette.background.with_alpha(opacity.0)
+                }
+                None => palette.background,
+            };
+            target.Clear(Some(&color(background)));
             if let Ok(brush) = target.CreateSolidColorBrush(&color(palette.text), None) {
                 content(&Canvas {
                     target,
@@ -537,9 +604,115 @@ impl<C> Shared<C> {
 }
 
 /// A top-level popup: `WS_POPUP`, tool window, topmost, never activated.
+/// The 候選清單不透明度 setting as a tint.
+fn popup_tint() -> TintOpacity {
+    TintOpacity::percent(crate::settings::Settings::load().popup_opacity)
+}
+
+/// DWM system backdrops (`DWMWA_SYSTEMBACKDROP_TYPE` values).
+#[derive(Clone, Copy, Debug)]
+pub enum Backdrop {
+    /// `DWMSBT_TRANSIENTWINDOW`: for the settings window, which is active while in use, so
+    /// DWM draws it (it falls back to a flat color when the window is in the background).
+    Acrylic = 3,
+}
+
+/// Puts an acrylic blur of whatever is behind `hwnd` under its client area. Returns false
+/// when the system does not offer it; the window then stays opaque.
+///
+/// The popups never take focus, and DWM draws the documented system backdrops
+/// ([`enable_backdrop`]) only on the active window, showing a flat fallback color on every
+/// other one. So this uses user32's undocumented `SetWindowCompositionAttribute` (accent
+/// policy 4, available since Windows 10 1803), looked up at run time so that its absence
+/// can never stop the DLL from loading.
+pub fn enable_acrylic_blur(hwnd: HWND) -> bool {
+    #[repr(C)]
+    struct AccentPolicy {
+        state: u32,
+        flags: u32,
+        gradient: u32,
+        animation: u32,
+    }
+    #[repr(C)]
+    struct CompositionData {
+        attribute: u32,
+        data: *mut std::ffi::c_void,
+        size: usize,
+    }
+    type SetWindowCompositionAttribute =
+        unsafe extern "system" fn(HWND, *mut CompositionData) -> BOOL;
+    const WCA_ACCENT_POLICY: u32 = 19;
+    const ACCENT_ENABLE_ACRYLICBLURBEHIND: u32 = 4;
+    // SAFETY: user32 is loaded in every GUI process; the function pointer has the
+    // documented-by-convention signature and the structs live across the call.
+    unsafe {
+        let Ok(user32) = GetModuleHandleW(w!("user32.dll")) else {
+            return false;
+        };
+        let Some(proc) = GetProcAddress(user32, s!("SetWindowCompositionAttribute")) else {
+            return false;
+        };
+        let set: SetWindowCompositionAttribute = std::mem::transmute(proc);
+        let mut policy = AccentPolicy {
+            state: ACCENT_ENABLE_ACRYLICBLURBEHIND,
+            flags: 0,
+            // AABBGGRR: almost transparent; our own paint lays the tint on top. A zero
+            // alpha is known to misdraw on some builds.
+            gradient: 0x0100_0000,
+            animation: 0,
+        };
+        let mut data = CompositionData {
+            attribute: WCA_ACCENT_POLICY,
+            data: &mut policy as *mut _ as *mut _,
+            size: std::mem::size_of::<AccentPolicy>(),
+        };
+        set(hwnd, &mut data).as_bool()
+    }
+}
+
+/// Asks DWM to draw `kind` behind the whole client area. Returns false before Windows 11
+/// 22H2, where the window stays opaque.
+pub fn enable_backdrop(hwnd: HWND, kind: Backdrop) -> bool {
+    let value = kind as i32;
+    let margins = MARGINS {
+        cxLeftWidth: -1,
+        cxRightWidth: -1,
+        cyTopHeight: -1,
+        cyBottomHeight: -1,
+    };
+    // SAFETY: DWM calls on a live window with values that outlive the calls.
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWINDOWATTRIBUTE(38),
+            &value as *const _ as *const _,
+            4,
+        )
+        .is_ok()
+            && DwmExtendFrameIntoClientArea(hwnd, &margins).is_ok()
+    }
+}
+
+/// Tells DWM whether `hwnd` follows the dark theme (attribute 20), which picks the
+/// backdrop's dark or light material.
+pub fn set_dark_frame(hwnd: HWND, dark: bool) {
+    let dark = BOOL::from(dark);
+    // SAFETY: a DWM attribute whose value outlives the call; ignored before Windows 11.
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWINDOWATTRIBUTE(20),
+            &dark as *const _ as *const _,
+            4,
+        );
+    }
+}
+
 pub struct Popup<C: Content> {
     hwnd: HWND,
     shared: Rc<Shared<C>>,
+    /// Whether the dark/light frame attribute has been set once.
+    shown: Cell<bool>,
 }
 
 impl<C: Content> Popup<C> {
@@ -598,7 +771,14 @@ impl<C: Content> Popup<C> {
                 &round as *const _ as *const _,
                 std::mem::size_of_val(&round) as u32,
             );
-            Ok(Self { hwnd, shared })
+            if enable_acrylic_blur(hwnd) {
+                shared.gfx.set_backdrop(Some(popup_tint()));
+            }
+            Ok(Self {
+                hwnd,
+                shared,
+                shown: Cell::new(false),
+            })
         }
     }
 
@@ -611,8 +791,17 @@ impl<C: Content> Popup<C> {
     }
 
     /// Shows the popup at `size` DIPs next to `anchor` (see [`layout::place`]) and repaints it.
-    pub fn show(&self, size: (f32, f32), anchor: ScreenRect, gap: f32, palette: Palette) {
+    /// `room` is the height (DIPs) that decides whether it goes below or above.
+    pub fn show(
+        &self,
+        size: (f32, f32),
+        room: f32,
+        anchor: ScreenRect,
+        gap: f32,
+        palette: Palette,
+    ) {
         let _dpi = DpiScope::per_monitor();
+        self.shared.gfx.set_tint(popup_tint());
         let anchor_rect = RECT {
             left: anchor.left,
             top: anchor.top,
@@ -642,11 +831,21 @@ impl<C: Content> Popup<C> {
         };
         let gfx = &self.shared.gfx;
         gfx.dpi.set(dpi_x.max(96));
-        gfx.palette.set(palette);
+        if gfx.palette.replace(palette).dark != palette.dark || !self.shown.replace(true) {
+            set_dark_frame(self.hwnd, palette.dark);
+        }
         let scale = self.shared.scale();
         let width = (size.0 * scale).ceil() as i32;
         let height = (size.1 * scale).ceil() as i32;
-        let (x, y) = layout::place(anchor, width, height, (gap * scale).round() as i32, work);
+        let room = (room * scale).ceil() as i32;
+        let (x, y) = layout::place(
+            anchor,
+            width,
+            height,
+            room,
+            (gap * scale).round() as i32,
+            work,
+        );
         // SAFETY: our own live window.
         unsafe {
             let _ = SetWindowPos(

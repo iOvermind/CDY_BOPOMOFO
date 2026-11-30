@@ -52,7 +52,7 @@ impl Drop for ObjectCount {
 /// Runs `f`, turning a panic into `fallback()` so it never crosses into the host application.
 pub fn guard<T>(what: &str, fallback: impl FnOnce() -> T, f: impl FnOnce() -> T) -> T {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or_else(|_| {
-        log(&format!("panic in {what}"));
+        error(&format!("panic in {what}"));
         fallback()
     })
 }
@@ -65,12 +65,53 @@ pub fn guard_com<T>(
     guard(what, || Err(E_UNEXPECTED.into()), f)
 }
 
+/// How serious a [`debug.log`](append_log_file) line is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// Details for tracing a problem (COM calls, clicks).
+    Debug,
+    /// Normal events worth a line (activated, reloaded, launched).
+    Info,
+    /// Something was skipped but the input method still works (a bad overrides line).
+    Warn,
+    /// Something failed (a window, a file, a registration).
+    Error,
+}
+
+impl Level {
+    fn tag(self) -> &'static str {
+        match self {
+            Level::Debug => "DEBUG",
+            Level::Info => "INFO",
+            Level::Warn => "WARN",
+            Level::Error => "ERROR",
+        }
+    }
+}
+
+pub fn debug(message: &str) {
+    log(Level::Debug, message);
+}
+
+pub fn info(message: &str) {
+    log(Level::Info, message);
+}
+
+pub fn warn(message: &str) {
+    log(Level::Warn, message);
+}
+
+pub fn error(message: &str) {
+    log(Level::Error, message);
+}
+
 /// Writes a line to the debugger output (visible with DebugView); never fails.
-pub fn log(message: &str) {
-    let text = wide(&format!("CDY_BOPOMOFO: {message}\n"));
+fn log(level: Level, message: &str) {
+    let line = format!("{} {message}", level.tag());
+    let text = wide(&format!("CDY_BOPOMOFO: {line}\n"));
     // SAFETY: `text` is NUL-terminated and outlives the call.
     unsafe { OutputDebugStringW(PCWSTR(text.as_ptr())) };
-    append_log_file(message);
+    append_log_file(&line);
 }
 
 /// Also keeps the messages in `%LOCALAPPDATA%\CDY_BOPOMOFO\debug.log` (started over past
@@ -118,7 +159,7 @@ pub fn module() -> HMODULE {
         )
     };
     if found.is_err() {
-        log("GetModuleHandleExW failed");
+        error("GetModuleHandleExW failed");
     }
     handle
 }
@@ -163,14 +204,6 @@ impl IClassFactory_Impl for ClassFactory_Impl {
             if outer.is_some() {
                 return Err(CLASS_E_NOAGGREGATION.into());
             }
-            // Windows Settings asks for ITfFnConfigure this way; logged to see who asks.
-            // SAFETY: checked non-null above.
-            let iid = unsafe { *riid };
-            if iid != windows::Win32::UI::TextServices::ITfTextInputProcessor::IID
-                && iid != windows::Win32::UI::TextServices::ITfTextInputProcessorEx::IID
-            {
-                log(&format!("CreateInstance {iid:?}"));
-            }
             let service: IUnknown = TextService::new().into();
             // SAFETY: `riid`/`ppv` are valid per the checks above.
             unsafe { service.query(riid, ppv).ok() }
@@ -209,7 +242,7 @@ pub unsafe extern "system" fn DllGetClassObject(
                     return CLASS_E_CLASSNOTAVAILABLE;
                 }
                 if *riid != IClassFactory::IID {
-                    log(&format!("DllGetClassObject {:?}", *riid));
+                    debug(&format!("DllGetClassObject {:?}", *riid));
                 }
                 let factory: IClassFactory = ClassFactory {
                     _count: ObjectCount::new(),
@@ -264,7 +297,7 @@ fn with_com(what: &str, f: fn() -> windows::core::Result<()>) -> HRESULT {
             match result {
                 Ok(()) => S_OK,
                 Err(e) => {
-                    log(&format!("{what} failed: {e}"));
+                    warn(&format!("{what} failed: {e}"));
                     e.code()
                 }
             }

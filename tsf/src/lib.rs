@@ -2,14 +2,16 @@
 // Copyright (c) 2026 Overmind / CDY_BOPOMOFO Project
 // Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE)
 
-//! CDY_BOPOMOFO 的 Windows 輸入法 DLL：TSF text service、候選字選單、中/英提示、工作列的
+//! CDY_BOPOMOFO 的 Windows 輸入法 DLL：TSF text service、候選清單、中/英提示、工作列的
 //! 中/英指示與設定視窗（`rundll32 cdy_bopomofo.dll,OpenSettings`）。按鍵邏輯全在
 //! `cdy-bopomofo-engine`，這裡只把 TSF 的呼叫轉給引擎，再把引擎的狀態套用到文件與畫面上。
 //!
 //! Install with `regsvr32` (see `install/install.ps1`): [`com`] holds the COM exports.
 
+mod backup;
 mod candidate_window;
 mod com;
+mod credits;
 mod dictionary;
 mod keyboard;
 mod langbar;
@@ -21,6 +23,7 @@ mod register;
 mod service;
 mod settings;
 mod settings_window;
+mod setup_ui;
 mod theme;
 mod toast;
 

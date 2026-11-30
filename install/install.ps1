@@ -1,4 +1,4 @@
-# CDY_BOPOMOFO
+﻿# CDY_BOPOMOFO
 # Copyright (c) 2026 Overmind / CDY_BOPOMOFO Project
 # Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE)
 #
@@ -21,7 +21,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $name = 'CDY_BOPOMOFO'
-$files = @('cdy_bopomofo.dll', 'data\cdy_bopomofo.cin')
+$files = @('cdy_bopomofo.dll', 'cdy_bopomofo.ico', 'data\cdy_bopomofo.cin')
 
 if (-not [Environment]::Is64BitProcess) {
     throw 'Please run this script from 64-bit PowerShell.'

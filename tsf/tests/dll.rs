@@ -16,14 +16,14 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegOpenKeyExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ,
+    RegCloseKey, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_SZ,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::HKL;
 use windows::Win32::UI::TextServices::{
     CLSID_TF_InputProcessorProfiles, CLSID_TF_ThreadMgr, ITfFnConfigure, ITfFunctionProvider,
     ITfInputProcessorProfileMgr, ITfKeyEventSink, ITfTextInputProcessorEx, ITfThreadMgr,
     ITfThreadMgrEventSink, GUID_TFCAT_TIP_KEYBOARD, TF_INPUTPROCESSORPROFILE,
-    TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE, TF_PROFILETYPE_INPUTPROCESSOR,
+    TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE, TF_IPP_FLAG_ENABLED, TF_PROFILETYPE_INPUTPROCESSOR,
 };
 
 /// Must match `CLSID_TEXT_SERVICE` in src/lib.rs.
@@ -179,6 +179,31 @@ fn text_service_object_and_unload() {
 
 /// With the install (install.ps1), ask TSF to switch this thread to our keyboard: TSF
 /// loads the installed DLL and activates the text service itself, the real path.
+/// The DLL our CLSID is registered to (the MSI's version folder, or a developer install).
+fn registered_dll() -> String {
+    let key = HSTRING::from(format!(
+        "SOFTWARE\\Classes\\CLSID\\{{{CLSID:?}}}\\InprocServer32"
+    ));
+    let mut buf = [0u16; 512];
+    let mut size = std::mem::size_of_val(&buf) as u32;
+    // SAFETY: the buffer and its size outlive the call.
+    unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            &key,
+            PCWSTR::null(),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+        .ok()
+        .expect("InprocServer32");
+    }
+    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    String::from_utf16_lossy(&buf[..len])
+}
+
 #[test]
 fn installed_profile_activates_through_tsf() {
     if !profile_registered() {
@@ -194,6 +219,25 @@ fn installed_profile_activates_through_tsf() {
         let profiles: ITfInputProcessorProfileMgr =
             CoCreateInstance(&CLSID_TF_InputProcessorProfiles, None, CLSCTX_INPROC_SERVER)
                 .expect("profile manager");
+        // Windows activates only a keyboard the user has in their list (removing it in
+        // Settings disables it for that user).
+        let mut ours = TF_INPUTPROCESSORPROFILE::default();
+        let listed = profiles
+            .GetProfile(
+                TF_PROFILETYPE_INPUTPROCESSOR,
+                0x0404,
+                &CLSID,
+                &PROFILE,
+                HKL::default(),
+                &mut ours,
+            )
+            .is_ok()
+            && ours.dwFlags & TF_IPP_FLAG_ENABLED != 0;
+        if !listed {
+            eprintln!("skipped: CDY_BOPOMOFO is not in this user's keyboard list");
+            tm.Deactivate().expect("thread manager deactivate");
+            return;
+        }
         for _ in 0..2 {
             profiles
                 .ActivateProfile(
@@ -211,10 +255,9 @@ fn installed_profile_activates_through_tsf() {
                 .expect("GetActiveProfile");
             assert_eq!(active.clsid, CLSID, "our keyboard is active");
             assert_eq!(active.guidProfile, PROFILE);
-            let installed =
-                std::env::var("ProgramFiles").unwrap() + "\\CDY_BOPOMOFO\\cdy_bopomofo.dll";
-            let loaded = GetModuleHandleW(&HSTRING::from(installed));
-            assert!(loaded.is_ok(), "TSF loaded the installed DLL");
+            let installed = registered_dll();
+            let loaded = GetModuleHandleW(&HSTRING::from(installed.as_str()));
+            assert!(loaded.is_ok(), "TSF loaded the installed DLL ({installed})");
             tm.Deactivate().expect("thread manager deactivate");
             tm.Activate().expect("thread manager re-activate");
         }

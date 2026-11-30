@@ -3,7 +3,7 @@
 完全手動選字的 Windows 注音輸入法：Rust 寫的 TSF 輸入法 DLL，介面用 Direct2D 原生繪製。
 
 - 改任何東西前讀 `docs/DEVELOPER.md`：建置、測試、目錄、模組與接縫、已知陷阱都在那裡。
-- 動到產品行為或介面前讀 `docs/PRODUCT.md`；介面的設計稿是 claude.ai 上的「CDY_BOPOMOFO 展示」頁面，還沒有 `docs/DESIGN.md`。
+- 動到產品行為前讀 `docs/PRODUCT.md`；改介面前讀 `docs/DESIGN.md`（色彩、字級、間距、元件的正本），改完介面要同步更新它並重跑 `/impeccable document` 產生 `.impeccable/design.json`（不手改）。
 - 寫程式碼、issue 或文件時，名詞照 `docs/GLOSSARY.md`。
 - 文件與發佈規範在 `docs/rules/`（從 DEV_TEMPLATE 原樣複製，不在這裡改）；變更紀錄寫在 `docs/CHANGELOG.md` 的 `[Unreleased]`。
 - 第三方資料的授權寫在 `docs/THIRD_PARTY_NOTICES.md`；加入任何外部資料前先確認授權，沒有明確授權的碼表不收錄。

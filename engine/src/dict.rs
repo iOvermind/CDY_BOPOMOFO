@@ -20,7 +20,7 @@ pub trait CandidateSource: Send + Sync {
 }
 
 /// A dictionary loaded from one or more `.cin` tables, keyed by reading code in sorted order.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct CinDict {
     map: BTreeMap<String, Vec<String>>,
 }
