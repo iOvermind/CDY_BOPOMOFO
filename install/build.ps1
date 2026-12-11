@@ -42,17 +42,67 @@ Get-ChildItem $PSScriptRoot -Filter *.ps1 | ForEach-Object {
 
 Invoke-Cargo build --release --manifest-path $manifest -p cdy-bopomofo-tsf
 
+# The 32-bit DLL, for 32-bit programs (old games and tools): Windows loads only an input method
+# of the program's own bitness. Rust no longer ships a 32-bit GNU toolchain, and the i686 target
+# needs a linker whose unwinder is DWARF; llvm-mingw (pinned, checked against its SHA-256) has
+# one. Its libunwind stands in for libgcc_eh, and gcc_stub.c for libgcc.
+$llvmVersion = '20261202'
+$llvmSha256 = '89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158'
+$tools = Join-Path $env:LOCALAPPDATA 'CDY_BOPOMOFO\tools'
+$llvm = Join-Path $tools "llvm-mingw-$llvmVersion-ucrt-x86_64"
+$clang = Join-Path $llvm 'bin\i686-w64-mingw32-clang.exe'
+if (-not (Test-Path $clang)) {
+    New-Item -ItemType Directory -Force $tools | Out-Null
+    $zip = Join-Path $tools "llvm-mingw-$llvmVersion-ucrt-x86_64.zip"
+    Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/$llvmVersion/llvm-mingw-$llvmVersion-ucrt-x86_64.zip" -OutFile $zip -UseBasicParsing
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($zip)
+    try { $hash = -join ($sha.ComputeHash($stream) | ForEach-Object { $_.ToString('x2') }) }
+    finally { $stream.Dispose(); $sha.Dispose() }
+    if ($hash -ne $llvmSha256) { throw "llvm-mingw $llvmVersion has SHA-256 $hash, expected $llvmSha256" }
+    if (Test-Path $llvm) { Remove-Item -Recurse -Force $llvm }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $tools)
+    Remove-Item $zip
+}
+$gcc = Join-Path $tools "gcc-stub-$llvmVersion"
+New-Item -ItemType Directory -Force $gcc | Out-Null
+Copy-Item (Join-Path $llvm 'i686-w64-mingw32\lib\libunwind.a') (Join-Path $gcc 'libgcc_eh.a') -Force
+& $clang -O2 -c (Join-Path $PSScriptRoot 'gcc_stub.c') -o (Join-Path $gcc 'gcc_stub.o')
+if ($LASTEXITCODE -ne 0) { throw "clang gcc_stub.c failed ($LASTEXITCODE)" }
+Remove-Item (Join-Path $gcc 'libgcc.a') -ErrorAction SilentlyContinue
+& (Join-Path $llvm 'bin\llvm-ar.exe') rcs (Join-Path $gcc 'libgcc.a') (Join-Path $gcc 'gcc_stub.o')
+if ($LASTEXITCODE -ne 0) { throw "llvm-ar failed ($LASTEXITCODE)" }
+& rustup target add i686-pc-windows-gnu
+if ($LASTEXITCODE -ne 0) { throw "rustup target add i686-pc-windows-gnu failed ($LASTEXITCODE)" }
+$env:CARGO_TARGET_I686_PC_WINDOWS_GNU_LINKER = $clang
+$env:CARGO_TARGET_I686_PC_WINDOWS_GNU_RUSTFLAGS = "-L `"$gcc`""
+Invoke-Cargo build --release --manifest-path $manifest -p cdy-bopomofo-tsf --target i686-pc-windows-gnu
+
 $dll = Join-Path $env:CARGO_TARGET_DIR 'release\cdy_bopomofo.dll'
 $table = Join-Path $repo 'data\cdy_bopomofo.cin'
 New-Item -ItemType Directory -Force (Join-Path $OutDir 'data') | Out-Null
 Copy-Item $dll (Join-Path $OutDir 'cdy_bopomofo.dll') -Force
 Copy-Item $table (Join-Path $OutDir 'data\cdy_bopomofo.cin') -Force
+# The 32-bit DLL looks for its table beside itself, like the 64-bit one.
+$dll32 = Join-Path $env:CARGO_TARGET_DIR 'i686-pc-windows-gnu\release\cdy_bopomofo.dll'
+New-Item -ItemType Directory -Force (Join-Path $OutDir 'x86\data') | Out-Null
+Copy-Item $dll32 (Join-Path $OutDir 'x86\cdy_bopomofo.dll') -Force
+Copy-Item $table (Join-Path $OutDir 'x86\data\cdy_bopomofo.cin') -Force
 Copy-Item (Join-Path $PSScriptRoot 'install.ps1'), (Join-Path $PSScriptRoot 'uninstall.ps1') $OutDir -Force
 # The input method icon, drawn by the DLL itself (langbar.rs): the uninstall list and the keyboard list.
 $icon = Join-Path $OutDir 'cdy_bopomofo.ico'
 Remove-Item $icon -ErrorAction SilentlyContinue
 Start-Process rundll32.exe -ArgumentList "`"$(Join-Path $OutDir 'cdy_bopomofo.dll')`",WriteIcon $OutDir" -Wait
 if (-not (Test-Path $icon)) { throw "WriteIcon did not write $icon" }
+
+# A 64-bit test cannot load the 32-bit DLL; check that it is one and exports what regsvr32 calls.
+$bytes = [IO.File]::ReadAllBytes((Join-Path $OutDir 'x86\cdy_bopomofo.dll'))
+$machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3C) + 4)
+if ($machine -ne 0x14C) { throw "x86\cdy_bopomofo.dll is not a 32-bit DLL (machine 0x$($machine.ToString('X')))" }
+foreach ($export in 'DllRegisterServer', 'DllUnregisterServer', 'DllGetClassObject') {
+    if (-not ([Text.Encoding]::ASCII.GetString($bytes)).Contains($export)) { throw "x86\cdy_bopomofo.dll does not export $export" }
+}
 
 # Check the file that will be installed, not just the build output.
 $env:CDY_DLL = Join-Path $OutDir 'cdy_bopomofo.dll'

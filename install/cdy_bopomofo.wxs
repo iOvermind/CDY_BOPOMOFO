@@ -74,6 +74,17 @@
               <File Id="TableFile" Source="$(Stage)\data\cdy_bopomofo.cin" />
             </Component>
           </Directory>
+          <!-- The 32-bit DLL for 32-bit programs, with its own copy of the table beside it. -->
+          <Directory Id="X86FOLDER" Name="x86">
+            <Component Id="Dll32" Bitness="always64">
+              <File Id="Dll32File" Source="$(Stage)\x86\cdy_bopomofo.dll" />
+            </Component>
+            <Directory Id="X86DATAFOLDER" Name="data">
+              <Component Id="Table32" Bitness="always64">
+                <File Id="Table32File" Source="$(Stage)\x86\data\cdy_bopomofo.cin" />
+              </Component>
+            </Directory>
+          </Directory>
         </Directory>
       </Directory>
     </StandardDirectory>
@@ -100,6 +111,8 @@
       <ComponentRef Id="Icon" />
       <ComponentRef Id="SettingsShortcut" />
       <ComponentRef Id="Table" />
+      <ComponentRef Id="Dll32" />
+      <ComponentRef Id="Table32" />
     </Feature>
 
     <!-- regsvr32 registers the COM server and the TSF profile (DllRegisterServer). -->
@@ -109,6 +122,14 @@
     <CustomAction Id="Unregister" Directory="INSTALLFOLDER"
                   ExeCommand="&quot;[System64Folder]regsvr32.exe&quot; /u /s &quot;[#DllFile]&quot;"
                   Execute="deferred" Impersonate="no" Return="ignore" />
+    <!-- The 32-bit DLL registers through the 32-bit regsvr32 ([SystemFolder] is SysWOW64 in a
+         64-bit package) and only its COM class; the profile is the 64-bit DLL's. -->
+    <CustomAction Id="Register32" Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[SystemFolder]regsvr32.exe&quot; /s &quot;[#Dll32File]&quot;"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="Unregister32" Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[SystemFolder]regsvr32.exe&quot; /u /s &quot;[#Dll32File]&quot;"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
     <!-- The installing user's order-overrides folder: Store apps run sandboxed and can
          read it only if "ALL APPLICATION PACKAGES" (S-1-15-2-1) may. -->
     <CustomAction Id="OpenOverridesFolder" Directory="INSTALLFOLDER"
@@ -116,9 +137,11 @@
                   Execute="deferred" Impersonate="yes" Return="ignore" />
 
     <InstallExecuteSequence>
+      <Custom Action="Unregister32" Before="Unregister" Condition="REMOVE~=&quot;ALL&quot;" />
       <Custom Action="Unregister" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot;" />
       <Custom Action="Register" After="InstallFiles" Condition="NOT REMOVE" />
-      <Custom Action="OpenOverridesFolder" After="Register" Condition="NOT REMOVE" />
+      <Custom Action="Register32" After="Register" Condition="NOT REMOVE" />
+      <Custom Action="OpenOverridesFolder" After="Register32" Condition="NOT REMOVE" />
     </InstallExecuteSequence>
   </Package>
 </Wix>

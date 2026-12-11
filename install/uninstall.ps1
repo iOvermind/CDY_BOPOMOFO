@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Overmind / CDY_BOPOMOFO Project
 # Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE)
 #
-# Removes CDY_BOPOMOFO: unregisters the DLL (keyboard profile, TSF categories, COM class)
+# Removes CDY_BOPOMOFO: unregisters both DLLs (keyboard profile, TSF categories, COM classes)
 # and deletes %ProgramFiles%\CDY_BOPOMOFO. Files still loaded by running applications are
 # deleted at the next restart. Your %APPDATA%\CDY_BOPOMOFO folder (order overrides) is kept.
 #
@@ -39,11 +39,13 @@ $MOVEFILE_DELAY_UNTIL_REBOOT = 4
 
 try {
     $dest = Join-Path $env:ProgramFiles $name
-    $dll = Join-Path $dest 'cdy_bopomofo.dll'
-    if (Test-Path $dll) {
-        $regsvr32 = Join-Path $env:SystemRoot 'System32\regsvr32.exe'
+    # The 32-bit DLL removes only its own COM class; the 64-bit one removes the rest.
+    foreach ($r in @(@('SysWOW64', 'x86\cdy_bopomofo.dll'), @('System32', 'cdy_bopomofo.dll'))) {
+        $dll = Join-Path $dest $r[1]
+        if (-not (Test-Path $dll)) { continue }
+        $regsvr32 = Join-Path $env:SystemRoot "$($r[0])\regsvr32.exe"
         $p = Start-Process -FilePath $regsvr32 -ArgumentList @('/u', '/s', "`"$dll`"") -Wait -PassThru
-        if ($p.ExitCode -ne 0) { Write-Host "regsvr32 /u returned $($p.ExitCode); removing the files anyway." }
+        if ($p.ExitCode -ne 0) { Write-Host "$($r[0])\regsvr32 /u returned $($p.ExitCode); removing the files anyway." }
     }
     $later = 0
     if (Test-Path $dest) {

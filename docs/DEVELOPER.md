@@ -8,11 +8,12 @@
 
 | 項目 | 版本 | 用途 |
 | :--- | :--- | :--- |
-| Rust（`stable-x86_64-pc-windows-gnu`） | 1.100 以上 | 全部程式碼：注音引擎、TSF 輸入法 DLL、字表產生器 |
+| Rust（`stable-x86_64-pc-windows-gnu`，加 `i686-pc-windows-gnu` target） | 1.100 以上 | 全部程式碼：注音引擎、TSF 輸入法 DLL、字表產生器 |
+| llvm-mingw | 20261202（`build.ps1` 自動下載並比對 SHA-256） | 32 位元 DLL 的連結器 |
 | windows-rs（`windows`、`windows-core`） | 0.58 | 呼叫 Windows API（TSF、COM、Direct2D、DirectWrite、DWM、登錄檔） |
 | PowerShell | Windows PowerShell 5.1 以上 | 建置與安裝腳本 |
 
-**作業系統限制**：建置與執行都只支援 64 位元 Windows 10 以上；介面依 Windows 11 設計。
+**作業系統限制**：建置只支援 64 位元 Windows 10 以上；執行同上，64 位元與 32 位元程式都能用；介面依 Windows 11 設計。
 
 ---
 
@@ -93,7 +94,7 @@ CDY_BOPOMOFO/
 │  ├─ cdy_bopomofo.cin  產生好的字表，隨輸入法安裝
 │  ├─ order-overrides.txt  內建的字序修正
 │  └─ source/mcbopomofo/   小麥注音的原始資料與授權
-├─ install/             build.ps1、install.ps1、uninstall.ps1（開發用）；package.ps1、cdy_bopomofo.wxs（MSI）
+├─ install/             build.ps1、install.ps1、uninstall.ps1（開發用）；package.ps1、cdy_bopomofo.wxs（MSI）；gcc_stub.c（32 位元版的連結用）
 ├─ release/             package.ps1 產出的發佈產物（不進版控）
 ├─ .impeccable/design.json  DESIGN.md 的 sidecar（色階、陰影、元件預覽），由 impeccable 產生
 ├─ docs/
@@ -174,6 +175,12 @@ cargo run -p cdy-bopomofo-dict-builder -- data\source\mcbopomofo\BPMFBase.txt da
 - **理由**：0.58 是最後一版在 gnu 工具鏈上用內附 import library 連結的版本；0.61 起改用 raw-dylib，需要 rustup 不提供的 `dlltool` 與 `as`。
 - **代價**：用不到之後版本的 API 與修正。
 
+#### 32 位元版用 llvm-mingw 連結
+
+- **決定**：32 位元 DLL 用 `i686-pc-windows-gnu` target 編譯，連結器用 llvm-mingw（`build.ps1` 下載固定版本並比對 SHA-256），它的 libunwind 改名成 `libgcc_eh.a`，`install/gcc_stub.c` 編成 `libgcc.a`。
+- **理由**：Windows 只把和程式同位元的輸入法載進程式，32 位元程式（老遊戲）需要 32 位元 DLL。Rust 不再提供 32 位元的 GNU 主機工具鏈；i686 target 需要 DWARF 例外處理的連結器（`panic = "unwind"` 要靠它），常見的 mingw-w64 i686 多是 SJLJ，連結不起來。llvm-mingw 是 DWARF 加 libunwind。Rust 的 i686 啟動物件會呼叫 libgcc 的 `__register_frame_info`／`__deregister_frame_info`，libunwind 自己掃描模組找 `.eh_frame`，所以這兩個函式什麼都不做。
+- **代價**：多一個外部工具；`tests/dll.rs` 是 64 位元測試程式，載入不了 32 位元 DLL，`build.ps1` 只檢查它是 32 位元檔案且有登錄用的匯出。32 位元 DLL 只登錄 COM 類別（Windows 存在登錄檔的 32 位元區），鍵盤設定檔是兩份共用的一份，由 64 位元版登錄與移除，免得先移除 32 位元版時把輸入法整個從鍵盤清單拿掉。
+
 #### panic 一律在進入點攔下
 
 - **決定**：release 設定 `panic = "unwind"`，每個 COM 與視窗進入點都包 `com::guard`。
@@ -226,6 +233,7 @@ powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\CDY_BOPOMOFO\stage\i
 | 檔案 | 用途 |
 | :--- | :--- |
 | `cdy_bopomofo.dll` | 輸入法本體（64 位元） |
+| `x86\cdy_bopomofo.dll`、`x86\data\cdy_bopomofo.cin` | 給 32 位元程式的輸入法本體與它旁邊的字表；只登錄自己的 COM 類別，鍵盤設定檔與分類由 64 位元版負責 |
 | `cdy_bopomofo.ico` | 「注」圖示，由 DLL 的 `WriteIcon` 產生 |
 | `data\cdy_bopomofo.cin` | 字表 |
 | `install.ps1` | 安裝到 `%ProgramFiles%\CDY_BOPOMOFO` 並登錄 |
@@ -248,7 +256,7 @@ powershell -ExecutionPolicy Bypass -File install\package.ps1
 
 - **沒有 portable**：輸入法必須在 `HKLM` 登錄 COM 與 TSF 才會被 Windows 載入，無法免安裝執行。
 - **WiX**：第一次執行時從 nuget.org 下載 `wix` 5.0.2 套件到 `%LOCALAPPDATA%\CDY_BOPOMOFO\tools`，比對寫在 `package.ps1` 的 SHA-256 後才解開；用任何 .NET 6 以上的執行階段執行（不需要 .NET SDK）。刻意停在 WiX 5：6 以後的版本要另外同意維護費條款。
-- **MSI 做的事**：檔案裝到 `%ProgramFiles%\CDY_BOPOMOFO\<版本號>\`（文件放在上一層），裝完以 `regsvr32` 登錄（登錄時把同資料夾的 `cdy_bopomofo.ico` 設成鍵盤清單的圖示），移除前取消登錄；在開始功能表建立「注音輸入法設定」捷徑；替安裝者的 `%APPDATA%\CDY_BOPOMOFO` 開放 `ALL APPLICATION PACKAGES` 讀取。不開 Restart Manager、不要求重開機。解除安裝清單的發行者是 `Overmind`，圖示是 `ARPPRODUCTICON`（同一個 `.ico`）。固定電腦層級安裝（見已知陷阱「只裝給目前使用者」）。
+- **MSI 做的事**：檔案裝到 `%ProgramFiles%\CDY_BOPOMOFO\<版本號>\`（文件放在上一層），裝完以 `regsvr32` 登錄（登錄時把同資料夾的 `cdy_bopomofo.ico` 設成鍵盤清單的圖示），`x86\` 的 32 位元 DLL 再用 SysWOW64 的 `regsvr32` 登錄；移除前兩份都取消登錄；在開始功能表建立「注音輸入法設定」捷徑；替安裝者的 `%APPDATA%\CDY_BOPOMOFO` 開放 `ALL APPLICATION PACKAGES` 讀取。不開 Restart Manager、不要求重開機。解除安裝清單的發行者是 `Overmind`，圖示是 `ARPPRODUCTICON`（同一個 `.ico`）。固定電腦層級安裝（見已知陷阱「只裝給目前使用者」）。
 - **安裝視窗**：MSI 的 EmbeddedUI 就是 `cdy_bopomofo.dll` 本身（`tsf/src/setup_ui.rs` 匯出 `InitializeEmbeddedUI`／`EmbeddedUIHandler`／`ShutdownEmbeddedUI`），完整介面（直接點兩下）先顯示歡迎頁；基本介面（`msiexec /x`、從 Windows 設定解除安裝，Windows 已經先問過「確定嗎」）直接從進度頁開始（`SupportBasicUI="yes"`，少了它這兩條路會跳出 Windows 自己的「檔案使用中」對話框，要使用者關掉一堆程式）；`/qn`（winget 的靜默安裝）不顯示任何視窗。要看畫面不用真的安裝：`rundll32 <dll>,PreviewSetup welcome`（另有 `upgrade`、`installed`、`working`、`done`、`failed`、`remove`）。視窗的訊息處理不可在按鈕處理中途直接取用自己的狀態以外的東西：`DestroyWindow` 會同步送回 `WM_DESTROY`，所以 `WM_DESTROY` 在借用視窗狀態之前就處理。
 - **UpgradeCode** `16394E83-8F52-46C5-881E-121702B13B39` 永遠不改，升級靠它找到舊版。
 - **未簽章**：README「常見問題」已說明 SmartScreen 警告與如何對照校驗碼。

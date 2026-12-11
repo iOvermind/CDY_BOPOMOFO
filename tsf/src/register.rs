@@ -4,6 +4,11 @@
 
 //! `regsvr32` registration: the COM class under HKLM, the 中文(台灣) keyboard profile and
 //! its TSF categories. Both directions converge: running either one twice is harmless.
+//!
+//! The 32-bit DLL (for 32-bit programs) registers only its COM class, which Windows keeps in
+//! the 32-bit view of the registry. The profile and categories are one copy for both DLLs and
+//! belong to the 64-bit one, so unregistering the 32-bit DLL never takes the input method out
+//! of the keyboard list.
 
 use windows::core::{Interface, Result, GUID, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{E_FAIL, TRUE};
@@ -30,6 +35,9 @@ const CATEGORIES: [GUID; 3] = [
     GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT,
 ];
 
+/// The 32-bit DLL leaves the keyboard profile and categories to the 64-bit one.
+const SHARES_PROFILE: bool = cfg!(target_pointer_width = "32");
+
 fn clsid_key() -> String {
     format!("Software\\Classes\\CLSID\\{{{:?}}}", CLSID_TEXT_SERVICE)
 }
@@ -41,6 +49,9 @@ pub fn register() -> Result<()> {
     let server = format!("{}\\InprocServer32", clsid_key());
     set_string(&server, None, &dll)?;
     set_string(&server, Some("ThreadingModel"), "Apartment")?;
+    if SHARES_PROFILE {
+        return Ok(());
+    }
 
     // SAFETY: plain COM calls with valid arguments; strings outlive the calls.
     unsafe {
@@ -89,6 +100,10 @@ pub fn register() -> Result<()> {
 pub fn unregister() -> Result<()> {
     // SAFETY: plain COM and registry calls with valid arguments.
     unsafe {
+        if SHARES_PROFILE {
+            let _ = RegDeleteTreeW(HKEY_LOCAL_MACHINE, &HSTRING::from(clsid_key()));
+            return Ok(());
+        }
         if let Ok(categories) =
             CoCreateInstance::<_, ITfCategoryMgr>(&CLSID_TF_CategoryMgr, None, CLSCTX_INPROC_SERVER)
         {

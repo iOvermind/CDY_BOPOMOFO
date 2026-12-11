@@ -920,7 +920,7 @@ unsafe extern "system" fn wndproc<C: Content>(
     com::guard("popup window", default, || unsafe {
         if msg == WM_NCCREATE {
             let create = &*(lparam.0 as *const CREATESTRUCTW);
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, create.lpCreateParams as isize);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, create.lpCreateParams as _);
             return default();
         }
         let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const Shared<C>;
