@@ -4,18 +4,18 @@ version = 4
 
 [[package]]
 name = "cdy-bopomofo-dict-builder"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cdy-bopomofo-engine",
 ]
 
 [[package]]
 name = "cdy-bopomofo-engine"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "cdy-bopomofo-tsf"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cdy-bopomofo-engine",
  "windows",

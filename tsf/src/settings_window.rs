@@ -67,6 +67,7 @@ use crate::dictionary;
 use crate::layout::Rect;
 use crate::order::{self, OrderModel, Query};
 use crate::popup::{Canvas, Font, Graphics};
+use crate::register;
 use crate::settings::{Accent, ColorMode, Settings, WindowPlace, OPACITY_RANGE};
 use crate::theme::{system_accent, Palette, Rgba, WindowPalette};
 
@@ -122,7 +123,10 @@ const HEX_ERROR: &str = "請輸入 #RRGGBB，例如 #0078D7";
 
 /// Starts the settings window in its own process (or brings the open one forward).
 pub fn launch() {
-    let Some(dll) = com::module_path() else {
+    // The registered DLL, not this one: after an upgrade this process may still run the old
+    // version, whose folder the upgrade removed.
+    let registered = register::registered_dll().filter(|p| p.exists());
+    let Some(dll) = registered.or_else(com::module_path) else {
         com::error("settings: cannot find the DLL");
         return;
     };

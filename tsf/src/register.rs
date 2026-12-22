@@ -11,11 +11,11 @@
 //! of the keyboard list.
 
 use windows::core::{Interface, Result, GUID, HSTRING, PCWSTR};
-use windows::Win32::Foundation::{E_FAIL, TRUE};
+use windows::Win32::Foundation::{ERROR_MORE_DATA, E_FAIL, TRUE};
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegSetValueExW, HKEY, HKEY_LOCAL_MACHINE,
-    KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
+    RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegGetValueW, RegSetValueExW, HKEY,
+    HKEY_LOCAL_MACHINE, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RRF_RT_REG_SZ,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::HKL;
 use windows::Win32::UI::TextServices::{
@@ -128,6 +128,36 @@ pub fn unregister() -> Result<()> {
         let _ = RegDeleteTreeW(HKEY_LOCAL_MACHINE, &HSTRING::from(clsid_key()));
     }
     Ok(())
+}
+
+/// The DLL registered now, which after an upgrade is the new version's: a process that loaded
+/// the old version before the upgrade still runs it from a folder the upgrade removed. A
+/// 32-bit DLL reads the 32-bit view of the registry, so it gets the 32-bit DLL.
+pub fn registered_dll() -> Option<std::path::PathBuf> {
+    let key = HSTRING::from(format!("{}\\InprocServer32", clsid_key()));
+    let mut buf = vec![0u16; 1024];
+    loop {
+        let mut size = (buf.len() * 2) as u32;
+        // SAFETY: the buffer is writable for `size` bytes; RRF_RT_REG_SZ NUL-terminates it.
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                &key,
+                PCWSTR::null(),
+                RRF_RT_REG_SZ,
+                None,
+                Some(buf.as_mut_ptr().cast()),
+                Some(&mut size),
+            )
+        };
+        if status == ERROR_MORE_DATA {
+            buf.resize((size as usize).div_ceil(2), 0);
+            continue;
+        }
+        status.ok().ok()?;
+        let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        return Some(String::from_utf16_lossy(&buf[..len]).into());
+    }
 }
 
 fn set_string(key: &str, name: Option<&str>, value: &str) -> Result<()> {
